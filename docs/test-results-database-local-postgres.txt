@@ -1,0 +1,561 @@
+ act_super 
+-----------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ act_anon 
+----------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ act_as 
+--------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ act_super 
+-----------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ bootstrap_first_admin 
+-----------------------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ act_as 
+--------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ act_super 
+-----------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ act_as 
+--------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ act_as 
+--------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ act_super 
+-----------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ act_as 
+--------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ act_super 
+-----------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ act_as 
+--------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ expect_error 
+--------------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ act_super 
+-----------
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ ok 
+----
+ 
+(1 row)
+
+ act_super 
+-----------
+ 
+(1 row)
+
+
+===== RESULTS =====
+ result |                                     name                                     | detail 
+--------+------------------------------------------------------------------------------+--------
+ PASS   | departments: exactly three seeded                                            | 
+ PASS   | departments: slugs are general-nursing, community-nursing, midwifery         | 
+ PASS   | signup: valid sign-up creates a profile with matching department             | 
+ PASS   | signup: profile defaults to account_status active                            | 
+ PASS   | signup: profile email copied from auth user                                  | 
+ PASS   | signup: account without student metadata gets no student profile             | 
+ PASS   | signup: invalid/tampered department is rejected                              | 
+ PASS   | signup: missing department is rejected                                       | 
+ PASS   | signup: department given as a UUID instead of a slug is rejected             | 
+ PASS   | signup: invalid level_of_study is rejected                                   | 
+ PASS   | signup: invalid phone is rejected                                            | 
+ PASS   | signup: missing full name is rejected                                        | 
+ PASS   | signup: duplicate auth email is rejected                                     | 
+ PASS   | profiles: duplicate email (case-insensitive) is rejected at database level   | 
+ PASS   | signup: privilege-related metadata (role/is_admin/account_status) is ignored | 
+ PASS   | anon: can read active departments                                            | 
+ PASS   | anon: cannot read profiles                                                   | 
+ PASS   | anon: cannot read admins                                                     | 
+ PASS   | anon: cannot insert department                                               | 
+ PASS   | anon: cannot call is_admin()                                                 | 
+ PASS   | anon: cannot call admin_set_student_status()                                 | 
+ PASS   | student: can read their own profile                                          | 
+ PASS   | student: cannot see any other student profile                                | 
+ PASS   | student: reading another student by id returns nothing                       | 
+ PASS   | student: can update own phone                                                | 
+ PASS   | student: can update own full name, institution and level                     | 
+ PASS   | student: cannot change own account_status                                    | 
+ PASS   | student: cannot change own department                                        | 
+ PASS   | student: cannot change own email                                             | 
+ PASS   | student: cannot change own id                                                | 
+ PASS   | student: cannot change created_at/updated_at                                 | 
+ PASS   | student: cannot update another student (0 rows)                              | 
+ PASS   | student: cannot insert a profile                                             | 
+ PASS   | student: cannot delete a profile                                             | 
+ PASS   | student: sees no admin rows                                                  | 
+ PASS   | student: cannot make themselves admin (insert)                               | 
+ PASS   | student: cannot edit admins (update)                                         | 
+ PASS   | student: cannot delete admins                                                | 
+ PASS   | student: is_admin() is false                                                 | 
+ PASS   | student: cannot insert department                                            | 
+ PASS   | student: cannot update departments (0 rows)                                  | 
+ PASS   | student: cannot delete departments (0 rows)                                  | 
+ PASS   | student: cannot call admin_set_student_status()                              | 
+ PASS   | student: cannot use the private schema / bootstrap function                  | 
+ PASS   | bootstrap: refuses an unconfirmed account                                    | 
+ PASS   | bootstrap: refuses an unknown email                                          | 
+ PASS   | bootstrap: first admin created                                               | 
+ PASS   | bootstrap: second call is refused while an admin exists                      | 
+ PASS   | admin: is_admin() is true                                                    | 
+ PASS   | admin: can read all profiles                                                 | 
+ PASS   | admin: can filter students by department                                     | 
+ PASS   | admin: can read admins table                                                 | 
+ PASS   | admin: cannot write admins through the API                                   | 
+ PASS   | admin: cannot UPDATE profile status directly (must use RPC)                  | 
+ PASS   | admin: deactivate student via RPC                                            | 
+ PASS   | admin: RPC rejects an invalid status                                         | 
+ PASS   | admin: RPC rejects an unknown student                                        | 
+ PASS   | admin: RPC refuses to change an admin account                                | 
+ PASS   | admin: can edit a department description                                     | 
+ PASS   | admin: cannot change a department slug                                       | 
+ PASS   | deactivation: auth ban is set so the student cannot log in or refresh tokens | 
+ PASS   | deactivated student: can still read own profile (to see the status)          | 
+ PASS   | deactivated student: cannot update own profile (0 rows)                      | 
+ PASS   | deactivated student: is_active_student() is false                            | 
+ PASS   | admin: reactivate student via RPC                                            | 
+ PASS   | reactivation: auth ban is cleared                                            | 
+ PASS   | reactivated student: is_active_student() is true                             | 
+ PASS   | reactivated student: can update own profile again                            | 
+ PASS   | email change in auth is synced to profiles.email                             | 
+ PASS   | deactivated admin: is_admin() is false                                       | 
+ PASS   | deactivated admin: can no longer read other students                         | 
+ PASS   | deactivated admin: RPC refused                                               | 
+ PASS   | deactivated admin: cannot edit departments (0 rows)                          | 
+ PASS   | audit: anon table privileges are exactly departments:SELECT                  | 
+ PASS   | audit: authenticated table privileges are exactly the intended set           | 
+ PASS   | audit: authenticated may UPDATE only four profile columns                    | 
+ PASS   | audit: RLS enabled on all three tables                                       | 
+ PASS   | audit: anon/authenticated have no access to the private schema               | 
+ PASS   | audit: anon cannot execute is_admin / admin_set_student_status               | 
+(79 rows)
+
+
+ passed | failed | total 
+--------+--------+-------
+     79 |      0 |    79
+(1 row)
+

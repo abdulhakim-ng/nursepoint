@@ -1,0 +1,64 @@
+PASS register: department select has exactly the three departments
+PASS register: success message asks to confirm email
+PASS register: auth user and student profile created, profile active, correct department
+PASS register: duplicate email rejected with clear message
+PASS register: invalid email blocked by form validation
+PASS register: weak password blocked by form validation
+PASS register: password mismatch blocked
+PASS register: terms checkbox required
+PASS register: tampered department rejected in the browser, no account created
+PASS register: tampered department sent straight to the backend is rejected (no account)
+PASS register: Community Nursing and Midwifery registrations save the right department
+PASS login: unconfirmed email is refused with guidance
+PASS login: "resend confirmation" button appears and works
+PASS login: wrong password rejected
+PASS login: success reaches the student dashboard with real profile data
+PASS dashboard: future sections are marked "Coming soon" and no fake numbers shown
+PASS session: survives a page reload
+PASS session: other pages show "My Dashboard" instead of Login/Register
+PASS profile edit: invalid phone blocked
+PASS profile edit: valid change is saved
+PASS student: can only see their own profile row
+PASS student: cannot change own status or department, cannot create admin, cannot call admin RPC (mock)
+PASS student: cannot read another student's profile (mock)
+PASS student opening the admin dashboard is refused, signed out and redirected
+PASS student logging in on the admin login page is refused
+PASS logout: ends the session and shows a message
+PASS protected route: logged-out visitor cannot open the student dashboard
+PASS protected route: logged-out visitor cannot open the admin dashboard
+PASS login: "next" parameter cannot redirect to another site
+PASS reset: same neutral message for known and unknown email; email only queued for the real account
+PASS reset: page without a recovery link shows no password form
+PASS reset: weak new password blocked
+PASS reset: new password saved, user signed out and sent to login with a message
+PASS reset: old password no longer works
+PASS reset: new password works
+PASS email confirmation link: a signed-in visitor arriving on login.html?verified=1 continues to the dashboard
+PASS reset: expired link shows an understandable error
+PASS admin: login reaches the dashboard
+PASS admin: overview shows real counts from the data
+PASS admin: student list shows all registered students
+PASS admin: filter by department (Midwifery)
+PASS admin: search by name/email
+PASS admin: search input with special characters does not break the query
+PASS admin: can open an individual student's profile
+PASS admin: deactivate student
+PASS deactivated student cannot log in
+PASS admin: filter by status
+PASS admin: reactivate student
+PASS reactivated student can log in again
+PASS deactivated admin loses access
+PASS no JavaScript errors in the main flow
+PASS config: with the shipped empty settings the site says it is not connected (does not pretend to work)
+PASS config: dashboard stays closed when not configured
+PASS config: no JavaScript errors when not configured
+PASS config: a service_role/secret key in the public config is detected and refused
+PASS secrets: no service-role/secret key or JWT found in any website file
+PASS layout 360px: no JavaScript errors
+PASS layout 390px: no JavaScript errors
+PASS layout 430px: no JavaScript errors
+PASS layout 768px: no JavaScript errors
+PASS layout 1024px: no JavaScript errors
+PASS layout 1440px: no JavaScript errors
+PASS layout: no horizontal scrolling / tiny tap targets at 360, 390, 430, 768, 1024, 1440 px on login, register, forgot, reset, dashboard, admin login, admin dashboard
+MOCK-SUPABASE FRONTEND TESTS: 63 passed, 0 failed, 63 total
