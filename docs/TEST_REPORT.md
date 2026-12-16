@@ -39,3 +39,7 @@ Real Supabase project; real emails; real devices (only emulated viewports); load
 
 ## D. Not tested
 Real Supabase for Phase 3 (migrations, storage, RLS), real emails, real phones (emulated viewports only), CAPTCHA, load.
+
+## Phase 3 - live results (owner-reported, 2026-12-16)
+Migrations 0006-0008 were applied to the NURSEPOINT ACADEMY Supabase project and verified read-only (RLS on both tables, 7 table policies, 4 storage policies, `course-covers` bucket, no anon access, no direct client writes to `course_enrollments`).
+The owner then ran the live checklist (`LIVE_TEST_CHECKLIST_PHASE3.md`) on the deployed site and reported that everything worked correctly (course create/publish/unpublish, enrollment open/closed, approval on/off). These live results were run by the owner and are reported by them; they were not run by Claude.
