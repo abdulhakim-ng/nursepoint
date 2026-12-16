@@ -400,3 +400,38 @@ html{-webkit-tap-highlight-color:rgba(247,185,0,.25)}
 .form-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 textarea{width:100%;min-height:110px;font:inherit;padding:.6em .8em;border:1px solid var(--line);border-radius:8px}
 .field textarea.tall{min-height:150px}
+
+/* ===== Phase 4: bookstore, reader, admin books ===== */
+.badge.all{background:#e6ecf7;color:var(--navy)}
+.toolbar3b{display:grid;gap:10px;margin-bottom:12px}
+@media(min-width:760px){.toolbar3b{grid-template-columns:2fr 1fr 1fr}}
+.book-detail-top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-bottom:12px}
+.bk-cover{width:150px;flex:0 0 150px}
+.bk-cover .cover{width:100%}
+.book-detail-top>div:last-child{flex:1 1 220px;min-width:0}
+.products{display:grid;gap:12px;margin-bottom:10px}
+@media(min-width:640px){.products{grid-template-columns:1fr 1fr}}
+.product{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.product h3{margin:0;font-size:1rem;color:var(--navy)}
+.product-price{margin:0;font-weight:800;font-size:1.25rem;color:var(--green-d)}
+.product .hint{margin:0}
+.pricebox{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0;min-width:0}
+.pricebox legend{font-weight:700;color:var(--navy);padding:0 6px;font-size:.95rem}
+.pricebox .field{margin-top:8px}
+.access-panel{margin-top:22px;padding-top:14px;border-top:1px solid var(--line)}
+.ac-list{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.ac-list li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem}
+.mybook .access-line{margin:2px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.88rem}
+.mybook{flex:none;width:auto}
+.reader-page{padding-left:8px;padding-right:8px}
+.reader-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.reader-title{display:flex;flex-direction:column;min-width:0;flex:1 1 180px}
+.reader-title strong{color:var(--navy);overflow-wrap:anywhere}.reader-title span{color:var(--muted);font-size:.85rem}
+.reader-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;position:sticky;top:0;background:#fff;padding:6px 0;z-index:5}
+.reader-tools input[type=number]{width:4.6rem;min-height:44px;text-align:center;border:1px solid var(--line);border-radius:8px;font:inherit}
+.reader-tools .sep{flex:1 0 8px}
+.reader-tools .btn{min-height:44px}
+.reader-canvas{overflow:auto;background:#e8edf5;border-radius:8px;padding:4px;text-align:center;-webkit-overflow-scrolling:touch}
+.reader-canvas canvas{display:inline-block;max-width:none;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.2)}
+.books-grid .book-card .book-actions{margin-top:auto}
+.reader-tools #rd-zoom-label{min-width:2.4rem;text-align:center}

@@ -310,3 +310,212 @@
 (95 rows)
  passed | failed | total 
      95 |      0 |    95
+################ rls_tests_phase4.sql ################
+ act_super 
+----
+----
+----
+----
+----
+ act_anon 
+----
+ act_as 
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+ act_as 
+----
+----
+ act_as 
+----
+----
+----
+----
+----
+ act_as 
+----
+ act_as 
+----
+----
+ act_as 
+----
+ act_as 
+----
+----
+----
+----
+ act_as 
+----
+ act_as 
+----
+ act_as 
+----
+ act_as 
+----
+ act_as 
+----
+ act_as 
+----
+----
+ act_super 
+                                                                                                                   fulfil_book_purchase                                                                                                                    
+ (4321751d-fa22-4b48-bfb4-cca290ae5e0b,b0000000-0000-0000-0000-00000000000b,20000000-0000-0000-0000-000000000003,download,700.00,NGN,paid,granted,REF-B-1,"2026-12-16 13:36:00.181932+01","2026-12-16 13:36:00.181932+01","2026-12-16 13:36:00.181932+01")
+ act_as 
+----
+----
+----
+ act_as 
+----
+----
+----
+----
+ act_super 
+----
+ act_as 
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+ act_as 
+----
+ act_super 
+----
+----
+----
+----
+  n  | result |                                  name                                  |     detail     
+   1 | PASS   | books/purchases/access/history have RLS enabled                        | 
+   2 | PASS   | private PDF bucket is not public                                       | 
+   3 | PASS   | PDF bucket only allows application/pdf, 25 MB                          | 
+   4 | PASS   | cover bucket public, image types only                                  | 
+   5 | PASS   | still exactly 3 departments                                            | 
+   6 | PASS   | anon cannot read books                                                 | sqlstate 42501
+   7 | PASS   | anon cannot read purchases                                             | sqlstate 42501
+   8 | PASS   | anon cannot read access                                                | sqlstate 42501
+   9 | PASS   | anon cannot run book_access_allowed                                    | sqlstate 42501
+  10 | PASS   | anon cannot run fulfil_book_purchase                                   | sqlstate 42501
+  11 | PASS   | anon cannot see private PDF objects                                    | 
+  12 | PASS   | A sees published books of own department + ALL DEPARTMENTS only        | 
+  13 | PASS   | A does not see draft book                                              | 
+  14 | PASS   | A does not see midwifery book                                          | 
+  15 | PASS   | student cannot insert a book                                           | sqlstate 42501
+  16 | PASS   | student cannot change a price (0 rows)                                 | 
+  17 | PASS   | student cannot delete a book (0 rows)                                  | 
+  18 | PASS   | student cannot insert fake purchase                                    | sqlstate 42501
+  19 | PASS   | student cannot insert fake access                                      | sqlstate 42501
+  20 | PASS   | student cannot update access                                           | sqlstate 42501
+  21 | PASS   | student cannot run admin_grant_book_access                             | sqlstate 42501
+  22 | PASS   | student cannot run fulfil_book_purchase                                | sqlstate 42501
+  23 | PASS   | student cannot run admin_book_stats                                    | sqlstate 42501
+  24 | PASS   | student cannot write reading_history directly                          | sqlstate 42501
+  25 | PASS   | A: paid read denied without entitlement                                | 
+  26 | PASS   | A: paid download denied without entitlement                            | 
+  27 | PASS   | A: ALL-dept free READ allowed                                          | 
+  28 | PASS   | A: ALL-dept paid DOWNLOAD denied (prices independent)                  | 
+  29 | PASS   | A: fully free book read + download allowed                             | 
+  30 | PASS   | A: read-only book download denied (not offered)                        | 
+  31 | PASS   | A: download-only book read denied (not offered)                        | 
+  32 | PASS   | A: other-department book denied                                        | 
+  33 | PASS   | A: draft book denied                                                   | 
+  34 | PASS   | A: invalid mode denied                                                 | 
+  35 | PASS   | A can fetch free read PDF object                                       | 
+  36 | PASS   | A cannot fetch paid download PDF object                                | 
+  37 | PASS   | A cannot fetch paid read PDF object                                    | 
+  38 | PASS   | A sees exactly the allowed PDF objects (free ones)                     | 
+  39 | PASS   | A cannot upload a PDF                                                  | sqlstate 42501
+  40 | PASS   | A cannot delete a PDF (0 rows)                                         | 
+  41 | PASS   | A cannot upload a cover                                                | sqlstate 42501
+  42 | PASS   | A cannot save progress without paid read access                        | sqlstate 42501
+  43 | PASS   | A saves progress on free read book                                     | 
+  44 | PASS   | invalid page rejected                                                  | sqlstate 22023
+  45 | PASS   | admin sees all 7 books incl draft                                      | 
+  46 | PASS   | admin grant DOWNLOAD to A                                              | 
+  47 | PASS   | admin grant: unknown student                                           | sqlstate P0002
+  48 | PASS   | admin grant: invalid type                                              | sqlstate 22023
+  49 | PASS   | A: DOWNLOAD entitlement works                                          | 
+  50 | PASS   | A: download does NOT grant READ ONLINE                                 | 
+  51 | PASS   | A can fetch download.pdf object                                        | 
+  52 | PASS   | A (download-only entitlement) cannot fetch read.pdf object             | 
+  53 | PASS   | A sees own access row                                                  | 
+  54 | PASS   | admin grant READ to C on GN book (other department)                    | 
+  55 | PASS   | C (community) still denied: wrong department even with entitlement row | 
+  56 | PASS   | C cannot fetch GN read.pdf                                             | 
+  57 | PASS   | admin grant READ to A                                                  | 
+  58 | PASS   | A read-only book: read allowed                                         | 
+  59 | PASS   | A read-only entitlement: download denied                               | 
+  60 | PASS   | A read-only: cannot fetch download.pdf object                          | 
+  61 | PASS   | A read-only: can fetch read.pdf object                                 | 
+  62 | PASS   | admin revokes A download on book 1                                     | 
+  63 | PASS   | revoke non-existing -> error                                           | sqlstate P0002
+  64 | PASS   | A: revoked entitlement no longer works                                 | 
+  65 | PASS   | admin grants READ with past expiry                                     | 
+  66 | PASS   | A: expired entitlement does not work                                   | 
+  67 | PASS   | admin grant to deactivated student F                                   | 
+  68 | PASS   | deactivated student sees no books                                      | 
+  69 | PASS   | deactivated student denied even with entitlement                       | 
+  70 | PASS   | A cannot see B purchases                                               | 
+  71 | PASS   | A sees only own access rows                                            | 
+  72 | PASS   | A sees only own reading history                                        | 
+  73 | PASS   | B sees own purchase                                                    | 
+  74 | PASS   | B has DOWNLOAD entitlement via verified payment function               | 
+  75 | PASS   | B has NO read entitlement from a download purchase                     | 
+  76 | PASS   | B sees no reading history of A                                         | 
+  77 | PASS   | service role: idempotent by reference                                  | 
+  78 | PASS   | service role: amount below price rejected                              | sqlstate 22023
+  79 | PASS   | service role: product not offered rejected                             | sqlstate 55000
+  80 | PASS   | service role: draft book rejected                                      | sqlstate P0002
+  81 | PASS   | admin inserts a book (trims, normalises ISBN, sets creator)            | 
+  82 | PASS   | duplicate ISBN rejected                                                | sqlstate 23505
+  83 | PASS   | bad ISBN rejected                                                      | sqlstate 23514
+  84 | PASS   | department scope check                                                 | sqlstate 23514
+  85 | PASS   | negative price rejected                                                | sqlstate 23514
+  86 | PASS   | cannot publish without PDF                                             | sqlstate 23514
+  87 | PASS   | cannot publish with nothing enabled                                    | sqlstate 23514
+  88 | PASS   | cover path traversal rejected                                          | sqlstate 23514
+  89 | PASS   | admin edits prices independently                                       | 
+  90 | PASS   | admin sets Read 700 / Download 700 (equal) independently               | 
+  91 | PASS   | admin publishes after PDF uploaded + sets published_at                 | 
+  92 | PASS   | admin unpublishes                                                      | 
+  93 | PASS   | admin marks featured                                                   | 
+  94 | PASS   | admin cannot set created_by (column grant)                             | sqlstate 42501
+  95 | PASS   | admin cannot delete a book that has purchases                          | sqlstate 23503
+  96 | PASS   | admin deletes a book with no purchases/access                          | 
+  97 | PASS   | admin sees purchases                                                   | 
+  98 | PASS   | admin_book_stats real numbers                                          | 
+  99 | PASS   | admin may upload PDF object                                            | 
+ 100 | PASS   | admin may read every PDF object                                        | 
+ 101 | PASS   | malformed PDF path denied to a student                                 | 
+ 102 | PASS   | student: odd file name never matches                                   | 
+ 103 | PASS   | anon has no table privileges on the 4 new tables                       | 
+ 104 | PASS   | authenticated has only SELECT on purchases/access/history              | 
+ 105 | PASS   | fulfil_book_purchase executable by service_role only                   | 
+ 106 | PASS   | new functions not executable by anon                                   | 
+(106 rows)
+ passed | failed | total 
+    106 |      0 |   106

@@ -12,7 +12,7 @@ export PGHOST=$DIR PGPORT=$PORT PGUSER=postgres
 psql -qX -d postgres -c "create database nursepoint_test" >/dev/null
 FILTER='^INSERT\|^CREATE\|^ALTER\|^GRANT\|^REVOKE\|^SET\|^RESET\|^DO$\|^UPDATE\|^ expect_error\|^ ok \|^-----\|^(1 row)\|^ *$'
 cd "$HERE"
-for SUITE in rls_tests.sql rls_tests_phase3.sql; do
+for SUITE in rls_tests.sql rls_tests_phase3.sql rls_tests_phase4.sql; do
   DB=nursepoint_$(echo "$SUITE" | tr -c 'a-z0-9\n' '_')
   psql -qX -d postgres -c "create database $DB" >/dev/null
   psql -qX -d "$DB" -v ON_ERROR_STOP=1 -f "$HERE/local_supabase_stub.sql" >/dev/null

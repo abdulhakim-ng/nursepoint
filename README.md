@@ -1,4 +1,8 @@
-# NURSEPOINT ACADEMY - Phase 3 (Department and Courses Management, on top of Phase 2)
+# NURSEPOINT ACADEMY - Phase 4 (Book Management and Online Bookstore, on top of Phases 1-3)
+
+Phase 4 start here: `docs/APPLY_PHASE4_MIGRATIONS.md`, then `docs/LIVE_TEST_CHECKLIST_PHASE4.md`, `docs/PHASE4_REPORT.md`.
+
+## Phase 3 notes (still valid)
 
 Phase 3 start here: `docs/APPLY_PHASE3_MIGRATIONS.md`, then `docs/LIVE_TEST_CHECKLIST_PHASE3.md`, `docs/PHASE3_REPORT.md`.
 

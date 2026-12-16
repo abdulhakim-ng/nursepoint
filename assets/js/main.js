@@ -44,46 +44,8 @@
   });
   window.addEventListener('resize', function () { if (window.innerWidth >= 1120 && wrap) { wrap.classList.remove('is-open'); document.body.classList.remove('nav-locked'); } });
 
-  /* ---- books ---- */
-  var books = window.NP_BOOKS || [], depts = window.NP_DEPARTMENTS || {};
-  var ICONS = { pulse: 'i-pulse', house: 'i-house', steth: 'i-steth', globe: 'i-globe', heart: 'i-heart' };
-  function money(n) { return (cfg.currency || '') + Number(n).toLocaleString(); }
-  function bookCard(b) {
-    var tag = b.isSample ? '<span class="sample-tag">SAMPLE</span>' : '';
-    var cover = b.coverUrl
-      ? '<div class="cover">' + tag + '<img src="' + esc(b.coverUrl) + '" alt="Cover of ' + esc(b.title) + '" loading="lazy"></div>'
-      : '<div class="cover ' + esc(b.theme || 'navy') + '" role="img" aria-label="Cover of ' + esc(b.title) + (b.isSample ? ' (sample demonstration book)' : '') + '">' + tag + '<strong>' + esc(b.title) + '</strong><svg class="ic"><use href="#' + (ICONS[b.icon] || 'i-book') + '"/></svg></div>';
-    var prices = '';
-    if (b.readPrice != null) prices += 'Read online: ' + money(b.readPrice) + '<br>';
-    if (b.downloadPrice != null) prices += 'Download: ' + money(b.downloadPrice);
-    return '<article class="book-card">' + cover +
-      '<h3>' + esc(b.title) + '</h3><p class="book-meta">' + esc(b.author) + '</p>' +
-      '<span class="badge ' + esc(b.department) + '">' + esc(depts[b.department] || b.department) + '</span>' +
-      '<p class="book-desc">' + esc(b.description) + '</p>' +
-      (prices ? '<p class="price">' + prices + '</p>' : '') +
-      '<div class="book-actions"><a class="btn btn-sm read" href="login.html" title="Sign in to read online"><svg class="ic"><use href="#i-book"/></svg> Read Online</a>' +
-      '<a class="btn btn-sm dl" href="login.html" title="Sign in to download"><svg class="ic"><use href="#i-download"/></svg> Download</a></div></article>';
-  }
-  var featured = $('#featured-books');
-  if (featured) featured.innerHTML = books.map(bookCard).join('');
-
-  var grid = $('#book-grid');
-  if (grid) {
-    var q = $('#book-search'), sel = $('#book-dept'), count = $('#book-count'), empty = $('#book-empty');
-    var pd = params.get('dept'); if (pd && sel && sel.querySelector('option[value="' + pd.replace(/[^a-z-]/g, '') + '"]')) sel.value = pd;
-    var run = function () {
-      var term = (q.value || '').trim().toLowerCase(), d = sel.value;
-      var list = books.filter(function (b) {
-        var okD = d === 'all' || b.department === d || b.department === 'all';
-        var okQ = !term || (b.title + ' ' + b.author + ' ' + b.description).toLowerCase().indexOf(term) > -1;
-        return okD && okQ;
-      });
-      grid.innerHTML = list.map(bookCard).join('');
-      count.textContent = list.length + (list.length === 1 ? ' book' : ' books');
-      empty.hidden = list.length > 0;
-    };
-    q.addEventListener('input', run); sel.addEventListener('change', run); run();
-  }
+  /* ---- books: the real catalogue is loaded from Supabase by books.js (Phase 4) ---- */
+  var depts = window.NP_DEPARTMENTS || {};
 
   /* ---- carousel ---- */
   $$('[data-carousel]').forEach(function (c) {

@@ -27,6 +27,11 @@
     s.by_department.forEach(function (d) { var tile = el('div', null, 'stat'); tile.appendChild(el('strong', d.courses)); tile.appendChild(el('span', d.name + ' courses')); box.appendChild(tile); });
     var tl = el('div', null, 'stat'); tl.appendChild(el('strong', s.all_departments)); tl.appendChild(el('span', 'All-department courses')); box.appendChild(tl);
   }
+  async function loadBookStats() {
+    var r = await sb.rpc('admin_book_stats'), s = r.error ? null : r.data;
+    [['total', 'bk-total'], ['published', 'bk-published'], ['unpublished', 'bk-unpub'], ['featured', 'bk-featured']].forEach(function (k) { $('#' + k[1]).textContent = s ? s[k[0]] : '?'; });
+    if (!s) $('#bk-note').hidden = false;
+  }
   async function loadStudents() {
     var term = $('#s-search').value.replace(/[%,()*\\"'`]/g, '').trim(), dept = $('#s-dept').value, status = $('#s-status').value;
     var q = sb.from('profiles').select('id,full_name,email,phone,institution,level_of_study,account_status,created_at,departments(name,slug)', { count: 'exact' })
@@ -92,7 +97,7 @@
       depts = dr.data || [];
       depts.forEach(function (d) { var o = el('option', d.name); o.value = d.id; $('#s-dept').appendChild(o); });
       msg.hidden = true; $('#admin').hidden = false;
-      await loadOverview(); await loadCourseStats(); await loadStudents();
+      await loadOverview(); await loadCourseStats(); await loadBookStats(); await loadStudents();
       $('#s-search').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { page = 0; loadStudents(); }, 300); });
       ['s-dept', 's-status'].forEach(function (id) { $('#' + id).addEventListener('change', function () { page = 0; loadStudents(); }); });
       $('#pg-prev').addEventListener('click', function () { if (page > 0) { page--; loadStudents(); } });

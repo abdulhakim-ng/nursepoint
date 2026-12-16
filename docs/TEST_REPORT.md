@@ -40,6 +40,23 @@ Real Supabase project; real emails; real devices (only emulated viewports); load
 ## D. Not tested
 Real Supabase for Phase 3 (migrations, storage, RLS), real emails, real phones (emulated viewports only), CAPTCHA, load.
 
-## Phase 3 - live results (owner-reported, 2026-12-16)
-Migrations 0006-0008 were applied to the NURSEPOINT ACADEMY Supabase project and verified read-only (RLS on both tables, 7 table policies, 4 storage policies, `course-covers` bucket, no anon access, no direct client writes to `course_enrollments`).
-The owner then ran the live checklist (`LIVE_TEST_CHECKLIST_PHASE3.md`) on the deployed site and reported that everything worked correctly (course create/publish/unpublish, enrollment open/closed, approval on/off). These live results were run by the owner and are reported by them; they were not run by Claude.
+---
+# Phase 4 tests (2026-12-16) - READ THIS BEFORE TRUSTING ANY NUMBER
+
+**Real Supabase: NOT tested for Phase 4.** Migrations 0009-0011 have not been applied to your live project by this test run. Use `docs/LIVE_TEST_CHECKLIST_PHASE4.md` and `supabase/tests/verify_live_project_phase4.sql`.
+
+## A. Local database tests: real PostgreSQL 16 + test-only imitation of Supabase auth/storage (NOT Supabase)
+`supabase/tests/run_local_db_tests.sh` now runs three suites (output in `docs/test-results-database-local-postgres.txt`):
+- Phase 2 regression: **79 passed, 0 failed.** Phase 3: **95 passed, 0 failed.**
+- `rls_tests_phase4.sql` (migrations 0001-0011): **106 passed, 0 failed.** Covers: anon denied; student visibility by department/ALL/draft; students cannot insert/change/delete books or prices, fake purchases, fake access, or call admin/payment functions; free vs paid per product; Read Online and Download entitlements independent (download does not give read, read does not give download); product not offered; revoked, expired and wrong-department entitlements; deactivated student; private PDF objects readable only through the matching entitlement (read.pdf vs download.pdf); students cannot upload/delete files; other students' purchases/access/history invisible; the service-role payment hook (idempotent, amount and product checks, not executable by signed-in users); admin insert/edit/publish/unpublish/feature/delete rules; ISBN, price, year and cover-path constraints; publish needs a PDF.
+
+## B. Frontend tests: headless Chrome + MOCKED supabase-js (NOT Supabase)
+- `tests/run_mock_tests_phase4.py`: **126 passed, 0 failed** (`docs/test-results-mock-frontend-phase4.txt`). Covers admin add/edit/replace PDF and cover/publish/unpublish/feature/delete/search/filters/manual access, all file-type and size refusals, bookstore search and filters, prices and "Free"/"Not available" display, details page, download link request, access separation (including direct storage calls), the reader (page buttons, zoom, resume, progress saved, signed link only for read.pdf), My Books, dashboards, home page, login return, and layout at 360/390/430/768/1024/1440 px with no horizontal scrolling and no small tap targets on phones.
+- Regression: Phase 2 mock suite **64/64**, Phase 3 mock suite **86/86**.
+- The PDF reader was tested with a STAND-IN for PDF.js (a stub that records which page was drawn). Real PDF.js rendering of a real PDF was NOT tested here because this environment cannot download PDF.js. Please check the reader on your phone (checklist items 14-15).
+
+## C. Phase 1 regression
+30 pages, no broken links, no JavaScript errors. The Phase 1 demonstration (sample) books were intentionally removed.
+
+## D. Not tested
+Real Supabase for Phase 4 (migrations, storage, RLS, signed links), real PDF.js rendering, large-file uploads on a real network, real phones, payments (not built).

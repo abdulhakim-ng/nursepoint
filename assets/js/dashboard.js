@@ -28,6 +28,14 @@
     render(r.data[0]); NP.setStatus(form, 'Your details have been saved.', 'ok');
   };
   /* Real course figures for the dashboard (from the database; shows a neutral note if courses are not set up yet). */
+  async function bookSummary(sb) {
+    var note = $('#db-note');
+    try {
+      var b = await sb.from('books').select('id', { count: 'exact', head: true }), a = await sb.from('book_access').select('id', { count: 'exact', head: true }).eq('status', 'active');
+      if (b.error || a.error) { note.textContent = 'Book information is not available yet.'; note.hidden = false; return; }
+      t('db-available', b.count); t('db-access', a.count);
+    } catch (e) { note.textContent = 'Book information could not be loaded.'; note.hidden = false; }
+  }
   async function courseSummary(sb) {
     var note = $('#dc-note');
     try {
@@ -64,7 +72,7 @@
         msg.textContent = 'No student profile was found for this account. Please contact the academy.'; return;
       }
       if (q.data.account_status !== 'active') { await sb.auth.signOut(); NP.flash('This account has been deactivated. Please contact the academy.', 'error'); location.replace('login.html'); return; }
-      render(q.data); msg.hidden = true; box.hidden = false; courseSummary(sb);
+      render(q.data); msg.hidden = true; box.hidden = false; courseSummary(sb); bookSummary(sb);
       sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') location.replace('login.html?loggedout=1'); });
     } catch (e) { msg.textContent = 'Something went wrong while loading your dashboard. Please refresh the page.'; }
   });

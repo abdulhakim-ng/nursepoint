@@ -81,3 +81,37 @@ All functions: `set search_path = ''`, EXECUTE revoked from `public, anon, authe
 3. If an admin moves a course to another department, existing enrollments stay (history is kept).
 4. The student course list loads up to 500 courses and searches in the browser, which is fine for a department catalogue; very large catalogues would need server-side paging.
 5. Real-Supabase behaviour (storage policies on a real project, email, CDN) is unverified until you run `docs/LIVE_TEST_CHECKLIST_PHASE3.md`.
+
+---
+# Phase 4 - Books and bookstore: database security report
+
+## New tables (migration 0009) and who can do what (migration 0010)
+| Table | Students | Admins | anon (logged out) |
+|---|---|---|---|
+| `books` | read published books of own department or ALL departments | read all, insert, update (listed columns only), delete | nothing |
+| `book_purchases` | read OWN rows only | read all | nothing |
+| `book_access` | read OWN rows only | read all | nothing |
+| `reading_history` | read OWN rows only | nothing | nothing |
+Nobody can INSERT/UPDATE/DELETE the last three tables from the browser: they have SELECT only. Every change goes through a function.
+
+## Separate Read Online and Download
+Two independent products per book: `read_enabled`/`read_price` and `download_enabled`/`download_price`. `book_access` has one row per student, per book, per product. `public.book_access_allowed(book, mode)` is the single decision: admin, or an active student of the right department, book published, product enabled, and the product is free (price 0) or the student has an active, unexpired entitlement for THAT product. A Read Online entitlement never grants Download and the reverse.
+
+## PDFs (migration 0011)
+- Bucket `book-files` is PRIVATE (no public URL). Two copies per book: `<book_id>/read.pdf` and `<book_id>/download.pdf`, so the two products can be authorised separately by the storage policy `book_files_select` (calls `can_access_book_file`, which parses the file name strictly and asks `book_access_allowed`).
+- Only admins can upload, replace or delete. Only `application/pdf`, 25 MB maximum; the admin page also checks the `%PDF-` file signature.
+- Students receive only short-lived signed links (reader: 5 minutes for read.pdf; download: 60 seconds for download.pdf).
+- Covers are in a PUBLIC bucket `book-covers` (admin-only writes). Trade-off: anyone who knows a cover's random file name can view that picture. Covers are not secret.
+
+## Payments hook (nothing is simulated)
+`fulfil_book_purchase(...)` creates a paid purchase record and the entitlement. It is executable by `service_role` ONLY (not anon, not signed-in users), checks the book is published, the product is offered, the amount is not below the price, and is idempotent by transaction reference. No page in Phase 4 calls it. The Payments phase will call it from a server (Edge Function) after the payment provider has verified a payment. The service-role key must live only in that server's secrets, never in the website files.
+`admin_grant_book_access` / `admin_revoke_book_access` let an admin grant or revoke a product manually (recorded as `source = admin_grant`, not a payment).
+
+## Privilege escalation review
+Students cannot: change prices, add/edit/delete books, create or alter purchases or entitlements, call admin or payment functions, upload to or delete from either bucket, read another student's purchases/access/history, or fetch a file of a book that is unpublished, belongs to another department, has no entitlement, or has an expired/revoked entitlement. All of this is covered by `supabase/tests/rls_tests_phase4.sql`. Functions are `SECURITY DEFINER` with `search_path = ''`; execute rights are revoked from `public`, `anon` and `authenticated` and granted back only where needed.
+
+## Honest limits
+1. A reader that shows a PDF in the browser must receive the reading file, so a determined person with Read Online access could still save or screenshot what they see. What the system guarantees is that Read Online access never gives the Download file, a download link, or any other book's file. This cannot be made absolute for any online reader.
+2. A student who loses access (price raised from free to paid, revoked) loses new file requests at once, but a signed link already issued works until it expires (60 seconds to 5 minutes).
+3. PDF.js is loaded from the jsDelivr CDN without an integrity hash (as is supabase-js already). A later hardening step is to host both files in the repository with pinned hashes.
+4. Books and covers are visible to signed-in users only; the public home page shows a log-in prompt instead of books.

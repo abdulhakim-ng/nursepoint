@@ -1,0 +1,128 @@
+PASS admin books: anonymous visitor is sent to the admin login
+PASS admin books: a student is refused and signed out
+PASS admin books: department choices are the three departments plus ALL departments
+PASS admin books: empty database shows zero statistics and an empty-state message
+PASS admin: adds a book with all fields (department, subject, year, ISBN normalised, table of contents, creator)
+PASS admin: READ ONLINE and DOWNLOAD prices are saved independently (500 and 1000)
+PASS admin: PDF upload stores a private reading copy and a separate download copy
+PASS admin: cover upload stored in the public cover bucket and path saved
+PASS admin: published with a PDF, published date set, featured
+PASS admin: statistics are real (1 total, 1 published, 1 featured)
+PASS admin: list shows both prices (Read online 500 / Download 1,000)
+PASS admin: equal prices (700 / 700) are stored as two separate values; new book is a draft; no ISBN stored
+PASS admin: ALL DEPARTMENTS book has no single department; free Read Online with paid Download
+PASS admin: list shows "Free" for the free product and the price for the paid one
+PASS admin: Read Online only - Download is stored as not offered
+PASS admin: Download only - Read Online is stored as not offered
+PASS admin: missing author/department is blocked by form validation
+PASS admin: invalid ISBN is refused
+PASS admin: invalid price is refused
+PASS admin: negative price is refused
+PASS admin: invalid year is refused
+PASS admin: a non-PDF file is refused
+PASS admin: a PDF larger than 25 MB is refused
+PASS admin: a fake PDF (wrong file signature) is rejected and no half-created book remains
+PASS admin: cannot publish a book without a PDF
+PASS admin: duplicate ISBN is refused with a clear message
+PASS admin: edit form is filled with the saved values and shows the PDF status
+PASS admin: editing changes Read Online price only; Download price is unchanged
+PASS admin: replaces the PDF (new size, both private copies present) and adds a cover
+PASS admin: replacing a cover removes the old picture from storage
+PASS admin: removing a cover clears the path and deletes the file
+PASS admin: publishes a book from the list
+PASS admin: unpublishes a book from the list
+PASS admin: marks a book as featured
+PASS admin: publishing a book that has no PDF is refused by the database with a clear message
+PASS admin: search by title
+PASS admin: search by author
+PASS admin: filter by department (General Nursing)
+PASS admin: filter "for all departments"
+PASS admin: filter by publication status (draft)
+PASS admin: filter by publication status (published)
+PASS admin: granting access to an unknown email is refused
+PASS admin: grants DOWNLOAD only (no Read Online row is created)
+PASS admin: revokes access
+PASS admin: deletes a book and removes its private files
+PASS admin: a book that has access records cannot be deleted (unpublish instead)
+PASS admin books: no JavaScript errors
+PASS bookstore: logged-out visitor is sent to login
+PASS bookstore: a General Nursing student sees own-department + ALL-departments published books only
+PASS bookstore: draft books and other departments' books are not shown
+PASS bookstore: cards show separate Read Online and Download prices (500 / 1,000), Free, and Not available
+PASS bookstore: no fake/sample books are shown
+PASS bookstore: search by title
+PASS bookstore: search by author
+PASS bookstore: empty result shows a message
+PASS bookstore: filter by subject
+PASS bookstore: department filter keeps ALL-department books and hides other departments
+PASS bookstore: card without access has only "View details"; free-read card also has "Read"
+PASS details: shows title, author, department, subject, year, ISBN, description and table of contents
+PASS details: paid book without access shows prices, a clear message, and NO Read/Download buttons
+PASS details: free Read Online shows Read button; paid Download (300) shows no download button
+PASS details: Download not offered shows "not available" and no download button
+PASS details: fully free book offers both Read and Download
+PASS download (free book): a 60-second signed link for download.pdf is requested, with a file name
+PASS details: another department's book is not available to the student
+PASS details: a draft book is not available to a student
+PASS details: invalid link is refused
+PASS Download-only entitlement: Download button shown, Read button NOT shown (download does not include read)
+PASS Download entitlement: server issues a signed link for download.pdf only
+PASS Read-only entitlement: Read button shown; no Download button
+PASS SECURITY: Read-only student cannot get a signed link for the Download file (even by calling storage directly)
+PASS Read-only student CAN get the reading copy
+PASS SECURITY: Download-only student cannot get the reading copy of a paid book
+PASS SECURITY: cannot get files of another department's book
+PASS SECURITY: cannot get files of an unpublished book
+PASS SECURITY: a revoked entitlement gives no file
+PASS SECURITY: a student cannot upload or replace PDFs
+PASS SECURITY: student cannot change a book price
+PASS SECURITY: student cannot add a book
+PASS SECURITY: student cannot create a fake purchase record
+PASS SECURITY: student cannot create a fake access entitlement
+PASS SECURITY: student cannot re-activate a revoked entitlement
+PASS SECURITY: student cannot call the admin grant function
+PASS SECURITY: student cannot read admin book statistics
+PASS bookstore (student): no JavaScript errors
+PASS reader: paid book without Read Online access shows a clear message and no file is requested
+PASS reader: Download-only entitlement does NOT open the reader
+PASS reader: another department's book is not available
+PASS reader: invalid link is refused
+PASS reader: shows the book title and author, and opens page 1 of 12
+PASS reader: asks the server for a short-lived signed link to the READING copy only (read.pdf), never download.pdf
+PASS reader: PDF is loaded from a signed link (no public storage URL)
+PASS reader: next page
+PASS reader: jump to a page number
+PASS reader: previous page
+PASS reader: page number is limited to the last page
+PASS reader: zoom in enlarges the page and shows the zoom level
+PASS reader: zoom out shrinks the page
+PASS reader: fit-width button works
+PASS reader: reading progress is saved on the server (page 12 of 12)
+PASS reader: re-opening the book resumes at the last page read
+PASS reader: "Back" links return to the book and to the books list
+PASS reader: no horizontal scrolling on a 390px phone
+PASS reader: no JavaScript errors
+PASS My Books: lists the student's own entitlement (Download active) with reading progress
+PASS My Books: purchase history shows own purchase with amount, payment and access status
+PASS SECURITY: My Books never shows another student's purchase or reference
+PASS SECURITY: database returns only this student's purchase rows
+PASS SECURITY: database returns only this student's access rows
+PASS SECURITY: reading history is private to the student
+PASS My Books: a different student sees only their own books and purchases
+PASS My Books: empty states are shown for a student with no access or purchases
+PASS student dashboard: real book figures (2 available: own dept + all depts; 1 with access)
+PASS admin dashboard: real book statistics (3 total, 3 published, 0 unpublished, 3 featured)
+PASS admin dashboard: link to Book Management and the "not built" list no longer lists books
+PASS home: logged-out visitors see a log-in prompt, not fake books
+PASS home: logged-in student sees featured books they may access (own department + all)
+PASS home: no JavaScript errors
+PASS login: after logging in from the Books page the student returns to Books
+PASS layout 360px: no JavaScript errors on the book pages
+PASS layout 390px: no JavaScript errors on the book pages
+PASS layout 430px: no JavaScript errors on the book pages
+PASS layout 768px: no JavaScript errors on the book pages
+PASS layout 1024px: no JavaScript errors on the book pages
+PASS layout 1440px: no JavaScript errors on the book pages
+PASS layout: no horizontal scrolling / tiny tap targets at 360, 390, 430, 768, 1024, 1440 px on Books, book details, reader, My Books, dashboards, home, admin Books (list, form, access panel)
+
+MOCK-SUPABASE PHASE 4 FRONTEND TESTS: 126 passed, 0 failed, 126 total

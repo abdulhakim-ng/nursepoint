@@ -78,7 +78,7 @@
   /* ---------- Phase 3 emulation of courses / enrollments (mirrors migrations 0006-0008; still NOT Supabase) ---------- */
   var COURSE_LEVELS = ['all', 'year-1', 'year-2', 'year-3', 'year-4', 'other'], COURSE_STATUS = ['draft', 'published', 'archived'];
   var COURSE_WRITE = ['code', 'title', 'description', 'department_id', 'applies_to_all', 'level', 'duration_weeks', 'cover_image_path', 'learning_objectives', 'status', 'enrollment_enabled', 'requires_approval'];
-  function ensure(d) { d.courses = d.courses || []; d.enrollments = d.enrollments || []; d.storage = d.storage || []; return d; }
+  function ensure(d) { d.courses = d.courses || []; d.enrollments = d.enrollments || []; d.storage = d.storage || []; d.books = d.books || []; d.book_access = d.book_access || []; d.book_purchases = d.book_purchases || []; d.reading_history = d.reading_history || []; return d; }
   function myProfile(d, me) { return d.profiles.filter(function (p) { return p.id === me; })[0]; }
   function activeStudent(d, me) { var p = me && myProfile(d, me); return !!p && p.account_status === 'active'; }
   function visibleCourse(d, c, me, adm) {
@@ -112,6 +112,91 @@
     }
     return o;
   }
+
+  /* ---------- Phase 4 emulation of books / access / purchases / reading history / private PDFs (mirrors migrations 0009-0011; still NOT Supabase) ---------- */
+  var BOOK_WRITE = ['title', 'author', 'description', 'table_of_contents', 'department_id', 'applies_to_all', 'subject', 'publication_year', 'isbn', 'read_enabled', 'read_price', 'download_enabled', 'download_price', 'cover_image_path', 'pdf_size_bytes', 'status', 'featured'];
+  function bookVisible(d, b, me, adm) { if (adm) return true; var p = activeStudent(d, me) && myProfile(d, me); return !!p && b.status === 'published' && (b.applies_to_all || b.department_id === p.department_id); }
+  function entitled(d, me, bookId, type) { return d.book_access.some(function (a) { return a.book_id === bookId && a.student_id === me && a.access_type === type && a.status === 'active' && (!a.expires_at || new Date(a.expires_at) > new Date()); }); }
+  function accessAllowed(d, me, bookId, mode) {
+    var b = d.books.filter(function (x) { return x.id === bookId; })[0]; if (!b) return false; if (isAdmin(d)) return true;
+    if (!bookVisible(d, b, me, false)) return false;
+    if (mode === 'read_online') return !!b.read_enabled && (Number(b.read_price) === 0 || entitled(d, me, bookId, 'read_online'));
+    if (mode === 'download') return !!b.download_enabled && (Number(b.download_price) === 0 || entitled(d, me, bookId, 'download'));
+    return false;
+  }
+  function bookCheck(d, row, selfId) {
+    row.title = String(row.title == null ? '' : row.title).trim(); row.author = String(row.author == null ? '' : row.author).trim(); row.description = String(row.description || '').trim();
+    row.table_of_contents = String(row.table_of_contents || '').trim(); row.subject = String(row.subject || '').trim();
+    if (row.isbn != null) { row.isbn = String(row.isbn).replace(/[\s-]/g, '').toUpperCase() || null; }
+    if (row.title.length < 2 || row.title.length > 200) return err('23514', 'books_title_len');
+    if (row.author.length < 2 || row.author.length > 150) return err('23514', 'books_author_len');
+    if (row.description.length > 5000 || row.table_of_contents.length > 10000 || row.subject.length > 80) return err('23514', 'books_text_len');
+    if (!((row.applies_to_all && !row.department_id) || (!row.applies_to_all && row.department_id && d.depts.some(function (x) { return x.id === row.department_id; })))) return err('23514', 'books_dept_scope');
+    if (row.publication_year != null && !(Number.isInteger(row.publication_year) && row.publication_year >= 1900 && row.publication_year <= 2100)) return err('23514', 'books_year_range');
+    if (row.isbn != null && !/^([0-9]{9}[0-9X]|[0-9]{13})$/.test(row.isbn)) return err('23514', 'books_isbn_format');
+    if (!(Number(row.read_price) >= 0 && Number(row.read_price) <= 10000000) || !(Number(row.download_price) >= 0 && Number(row.download_price) <= 10000000)) return err('23514', 'books_price');
+    if (['draft', 'published'].indexOf(row.status) < 0) return err('23514', 'books_status_allowed');
+    if (row.pdf_size_bytes != null && !(row.pdf_size_bytes >= 1 && row.pdf_size_bytes <= 26214400)) return err('23514', 'books_pdf_size');
+    if (row.cover_image_path != null && !/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\.(jpg|jpeg|png|webp)$/.test(row.cover_image_path)) return err('23514', 'books_cover_path');
+    if (row.status === 'published' && !(row.pdf_size_bytes != null && (row.read_enabled || row.download_enabled))) return err('23514', 'books_publish_ready');
+    if (row.isbn && d.books.some(function (b) { return b.id !== selfId && b.isbn === row.isbn; })) return err('23505', 'duplicate key value violates unique constraint "books_isbn_key"');
+    return null;
+  }
+  function bookEmbed(d, t, r, cols, me, adm) {
+    var o = Object.assign({}, r);
+    if (t === 'books' && /departments\(/.test(cols)) { var dp = d.depts.filter(function (x) { return x.id === r.department_id; })[0]; o.departments = dp ? { name: dp.name, slug: dp.slug } : null; }
+    if ((t === 'book_access' || t === 'book_purchases') && /books\(/.test(cols)) {
+      var b = d.books.filter(function (x) { return x.id === r.book_id; })[0];
+      o.books = b && bookVisible(d, b, me, adm) ? (function () { var x = { id: b.id, title: b.title, author: b.author, cover_image_path: b.cover_image_path, applies_to_all: b.applies_to_all, department_id: b.department_id }; var dd = d.depts.filter(function (y) { return y.id === b.department_id; })[0]; x.departments = dd ? { name: dd.name, slug: dd.slug } : null; return x; })() : null;
+    }
+    if (t === 'book_access' && /profiles\(/.test(cols)) { var p = myProfile(d, r.student_id); o.profiles = p && adm ? { full_name: p.full_name, email: p.email } : null; }
+    return o;
+  }
+  function bookRun(self, d, me, adm) {
+    var t = self.t, denied = { data: null, error: err('42501', 'permission denied for table ' + t, 403) }, rows;
+    if (!me) return denied;
+    if (t === 'books') rows = d.books.filter(function (b) { return bookVisible(d, b, me, adm); });
+    else if (t === 'book_access') { if (self.op !== 'select') return denied; rows = d.book_access.filter(function (a) { return adm || a.student_id === me; }); }
+    else if (t === 'book_purchases') { if (self.op !== 'select') return denied; rows = d.book_purchases.filter(function (a) { return adm || a.student_id === me; }); }
+    else { if (self.op !== 'select') return denied; rows = d.reading_history.filter(function (a) { return a.student_id === me; }); }
+    var written = false, now = new Date().toISOString();
+    if (t === 'books' && self.op === 'insert') {
+      if (!adm) return { data: null, error: err('42501', 'new row violates row-level security policy for table "books"', 403) };
+      if (Object.keys(self.payload).some(function (k) { return BOOK_WRITE.indexOf(k) < 0; })) return denied;
+      var row = Object.assign({ description: '', table_of_contents: '', department_id: null, applies_to_all: false, subject: '', publication_year: null, isbn: null, read_enabled: true, read_price: 0, download_enabled: true, download_price: 0, cover_image_path: null, pdf_size_bytes: null, status: 'draft', featured: false }, self.payload);
+      var ce = bookCheck(d, row, null); if (ce) return { data: null, error: ce };
+      d.n++; row.id = '30000000-0000-4000-8000-' + String(1e11 + d.n).slice(1); row.created_by = me; row.created_at = now; row.updated_at = now; row.published_at = row.status === 'published' ? now : null; row.pdf_updated_at = row.pdf_size_bytes ? now : null;
+      d.books.push(row); save(d); rows = [row]; written = true;
+    }
+    if (!written) {
+      self.f.forEach(function (x) { rows = rows.filter(function (r) { return r[x[0]] === x[1]; }); });
+      self.inf.forEach(function (x) { rows = rows.filter(function (r) { return x[1].indexOf(r[x[0]]) > -1; }); });
+      if (self.or_) { var conds = self.or_.split(',').map(function (c) { var p = c.split('.'); return { col: p[0], pat: p.slice(2).join('.') }; });
+        rows = rows.filter(function (r) { return conds.some(function (c) { var re = new RegExp('^' + c.pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$', 'i'); return re.test(String(r[c.col] || '')); }); }); }
+    }
+    if (self.op === 'update') {
+      if (t !== 'books') return denied; if (!adm) rows = [];
+      if (Object.keys(self.payload).some(function (k) { return BOOK_WRITE.indexOf(k) < 0; })) return denied;
+      for (var k = 0; k < rows.length; k++) { var m = Object.assign({}, rows[k], self.payload), ce2 = bookCheck(d, m, rows[k].id); if (ce2) return { data: null, error: ce2 };
+        m.updated_at = now; if (m.status === 'published' && !m.published_at) m.published_at = now; if (m.pdf_size_bytes !== rows[k].pdf_size_bytes) m.pdf_updated_at = m.pdf_size_bytes ? now : null; Object.assign(rows[k], m); }
+      save(d); if (!self.ret) return { data: null, error: null };
+    }
+    if (self.op === 'delete') {
+      if (t !== 'books') return denied; if (!adm) rows = [];
+      for (var q = 0; q < rows.length; q++) if (d.book_access.some(function (a) { return a.book_id === rows[q].id; }) || d.book_purchases.some(function (a) { return a.book_id === rows[q].id; })) return { data: null, error: err('23503', 'update or delete on table "books" violates foreign key constraint', 409) };
+      var gone = rows.slice(); d.books = d.books.filter(function (b) { return gone.indexOf(b) < 0; }); d.reading_history = d.reading_history.filter(function (h) { return !gone.some(function (g) { return g.id === h.book_id; }); }); save(d);
+      if (!self.ret) return { data: null, error: null };
+    }
+    var total = rows.length;
+    if (self.ord) { var c = self.ord[0], asc = self.ord[1]; rows = rows.slice().sort(function (a, b) { return (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (asc ? 1 : -1); }); }
+    if (self.rng) rows = rows.slice(self.rng[0], self.rng[1] + 1); if (self.lim != null) rows = rows.slice(0, self.lim);
+    rows = rows.map(function (r) { return bookEmbed(d, t, r, self.cols, me, adm); });
+    if (self.head) return { data: null, count: total, error: null };
+    var out = { count: self.cnt ? total : null, error: null };
+    if (self.one) { if (rows.length > 1 || (self.one === 'single' && rows.length === 0)) return { data: null, error: err('PGRST116', 'single row expected', 406) }; out.data = rows[0] || null; } else out.data = rows;
+    return out;
+  }
+  function fileNameOk(path) { return /^[0-9a-f-]{36}\/(read|download)\.pdf$/.test(path) || /^[0-9a-f-]{8,}\/(read|download)\.pdf$/.test(path); }
   function Q(table) { this.t = table; this.op = 'select'; this.f = []; this.inf = []; this.or_ = null; this.ord = null; this.rng = null; this.lim = null; this.cnt = null; this.head = false; this.one = null; this.payload = null; this.ret = false; this.cols = '*'; }
   Q.prototype.select = function (c, o) { this.cols = c || '*'; if (this.op !== 'select') this.ret = true; o = o || {}; this.cnt = o.count || null; this.head = !!o.head; return this; };
   Q.prototype.eq = function (c, v) { this.f.push([c, v]); return this; };
@@ -129,6 +214,7 @@
   Q.prototype.run = function () {
     var d = ensure(db()), me = uid(), adm = isAdmin(d), t = this.t, self = this;
     var denied = { data: null, error: err('42501', 'permission denied for table ' + t, 403) };
+    if (t === 'books' || t === 'book_access' || t === 'book_purchases' || t === 'reading_history') return bookRun(this, d, me, adm);
     var rows, written = null;
     if (t === 'departments') { if (this.op !== 'select') return denied; rows = d.depts.filter(function (x) { return x.is_active || adm; }); }
     else if (!me) return denied;
@@ -197,13 +283,26 @@
   var client = {
     auth: auth,
     from: function (t) { return new Q(t); },
-    storage: { from: function (bucket) { return {
+    storage: { from: function (bucket) {
+      var K = function (p) { return bucket === 'course-covers' ? p : bucket + ':' + p; };
+      return {
       upload: async function (path, blob, opts) {
         var d = ensure(db()); if (!isAdmin(d)) return { data: null, error: { message: 'new row violates row-level security policy', statusCode: '403' } };
-        if (bucket !== 'course-covers' || ['image/jpeg', 'image/png', 'image/webp'].indexOf(opts && opts.contentType) < 0 || blob.size > 1048576) return { data: null, error: { message: 'invalid file', statusCode: '400' } };
-        d.storage.push(path); save(d); return { data: { path: path }, error: null };
+        var ct = opts && opts.contentType;
+        if (bucket === 'course-covers' || bucket === 'book-covers') { if (['image/jpeg', 'image/png', 'image/webp'].indexOf(ct) < 0 || blob.size > 1048576) return { data: null, error: { message: 'invalid file', statusCode: '400' } }; }
+        else if (bucket === 'book-files') { if (ct !== 'application/pdf' || blob.size > 26214400) return { data: null, error: { message: 'invalid file', statusCode: '400' } }; if (d.storage.indexOf(K(path)) > -1 && !(opts && opts.upsert)) return { data: null, error: { message: 'exists', statusCode: '409' } }; }
+        else return { data: null, error: { message: 'bucket not found', statusCode: '404' } };
+        if (d.storage.indexOf(K(path)) < 0) d.storage.push(K(path)); save(d); return { data: { path: path }, error: null };
       },
-      remove: async function (paths) { var d = ensure(db()); if (!isAdmin(d)) return { data: [], error: null }; d.storage = d.storage.filter(function (p) { return paths.indexOf(p) < 0; }); save(d); return { data: paths.map(function (p) { return { name: p }; }), error: null }; },
+      copy: async function (from, to) { var d = ensure(db()); if (!isAdmin(d) || d.storage.indexOf(K(from)) < 0 || d.storage.indexOf(K(to)) > -1) return { data: null, error: { message: 'copy failed', statusCode: '400' } }; d.storage.push(K(to)); save(d); return { data: { path: to }, error: null }; },
+      remove: async function (paths) { var d = ensure(db()); if (!isAdmin(d)) return { data: [], error: null }; var ks = paths.map(K); d.storage = d.storage.filter(function (p) { return ks.indexOf(p) < 0; }); save(d); return { data: paths.map(function (p) { return { name: p }; }), error: null }; },
+      createSignedUrl: async function (path, secs, opts) {
+        var d = ensure(db()), me = uid(); if (bucket !== 'book-files' || !me) return { data: null, error: { message: 'Object not found', statusCode: '404' } };
+        var m = /^([0-9a-f-]{8,})\/(read|download)\.pdf$/.exec(path); if (!m || d.storage.indexOf(K(path)) < 0) return { data: null, error: { message: 'Object not found', statusCode: '404' } };
+        if (!accessAllowed(d, me, m[1], m[2] === 'read' ? 'read_online' : 'download')) return { data: null, error: { message: 'Object not found', statusCode: '404' } };
+        d.signed = d.signed || []; d.signed.push({ path: path, secs: secs, download: opts && opts.download || null }); save(d);
+        return { data: { signedUrl: 'https://mock.supabase.co/storage/v1/object/sign/book-files/' + path + '?token=mock&exp=' + secs + (opts && opts.download ? '&download=' + encodeURIComponent(opts.download) : '') }, error: null };
+      },
       getPublicUrl: function (path) { return { data: { publicUrl: 'https://mock.supabase.co/storage/v1/object/public/' + bucket + '/' + path } }; }
     }; } },
     rpc: async function (name, args) {
@@ -251,6 +350,34 @@
           all_departments: cnt(function (x) { return x.applies_to_all; }),
           by_department: d.depts.slice().sort(function (a, b) { return a.name < b.name ? -1 : 1; }).map(function (dp) { return { department_id: dp.id, name: dp.name, slug: dp.slug, courses: cnt(function (x) { return x.department_id === dp.id; }) }; }),
           enrollments: { total: d.enrollments.length, pending: ec('pending'), active: ec('active'), completed: ec('completed'), cancelled: ec('cancelled') } }, error: null };
+      }
+      if (name === 'book_access_allowed') { if (!me) return er('42501', 'permission denied', 403); return { data: accessAllowed(d, me, args.p_book_id, args.p_mode), error: null }; }
+      if (name === 'save_reading_progress') {
+        if (!me || !ap) return er('42501', 'not_authorized', 403);
+        if (!accessAllowed(d, me, args.p_book_id, 'read_online')) return er('42501', 'no_access', 403);
+        if (!(args.p_page >= 1 && args.p_page <= 100000)) return er('22023', 'invalid_page');
+        var h = d.reading_history.filter(function (x) { return x.student_id === me && x.book_id === args.p_book_id; })[0];
+        if (!h) { h = { id: 'h' + (++d.n), student_id: me, book_id: args.p_book_id }; d.reading_history.push(h); }
+        h.last_page = args.p_page; h.page_count = args.p_page_count || h.page_count || null; h.last_read_at = nowIso; save(d); return { data: Object.assign({}, h), error: null };
+      }
+      if (name === 'admin_grant_book_access' || name === 'admin_revoke_book_access') {
+        if (!isAdmin(d)) return er('42501', 'not_authorized', 403);
+        if (['read_online', 'download'].indexOf(args.p_type) < 0) return er('22023', 'invalid_type');
+        var st = d.profiles.filter(function (x) { return String(x.email).toLowerCase() === String(args.p_email || '').trim().toLowerCase(); })[0];
+        if (name === 'admin_grant_book_access') {
+          if (!st) return er('P0002', 'student_not_found', 404); if (!d.books.some(function (b) { return b.id === args.p_book_id; })) return er('P0002', 'book_not_found', 404);
+          var ac = d.book_access.filter(function (x) { return x.student_id === st.id && x.book_id === args.p_book_id && x.access_type === args.p_type; })[0];
+          if (!ac) { ac = { id: 'a' + (++d.n), student_id: st.id, book_id: args.p_book_id, access_type: args.p_type }; d.book_access.push(ac); }
+          Object.assign(ac, { status: 'active', source: 'admin_grant', granted_at: nowIso, expires_at: args.p_expires_at || null }); save(d); return { data: Object.assign({}, ac), error: null };
+        }
+        var ac2 = st && d.book_access.filter(function (x) { return x.student_id === st.id && x.book_id === args.p_book_id && x.access_type === args.p_type; })[0];
+        if (!ac2) return er('P0002', 'access_not_found', 404); ac2.status = 'revoked'; save(d); return { data: Object.assign({}, ac2), error: null };
+      }
+      if (name === 'admin_book_stats') {
+        if (!isAdmin(d)) return er('42501', 'not_authorized', 403);
+        var bc = function (f) { return d.books.filter(f).length; };
+        return { data: { total: d.books.length, published: bc(function (x) { return x.status === 'published'; }), unpublished: bc(function (x) { return x.status === 'draft'; }), featured: bc(function (x) { return x.featured; }), all_departments: bc(function (x) { return x.applies_to_all; }),
+          by_department: d.depts.map(function (dp) { return { name: dp.name, slug: dp.slug, books: bc(function (x) { return x.department_id === dp.id; }) }; }), paid_purchases: d.book_purchases.filter(function (p) { return p.payment_status === 'paid'; }).length }, error: null };
       }
       return { data: null, error: err('404', 'unknown function') };
     }
