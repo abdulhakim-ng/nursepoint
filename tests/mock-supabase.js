@@ -75,9 +75,48 @@
     }
   };
 
-  function Q(table) { this.t = table; this.op = 'select'; this.f = []; this.or_ = null; this.ord = null; this.rng = null; this.cnt = null; this.head = false; this.one = null; this.payload = null; this.ret = false; this.cols = '*'; }
-  Q.prototype.select = function (c, o) { if (this.op === 'select' || this.op === 'update') { this.cols = c || '*'; if (this.op === 'update') this.ret = true; } o = o || {}; this.cnt = o.count || null; this.head = !!o.head; return this; };
+  /* ---------- Phase 3 emulation of courses / enrollments (mirrors migrations 0006-0008; still NOT Supabase) ---------- */
+  var COURSE_LEVELS = ['all', 'year-1', 'year-2', 'year-3', 'year-4', 'other'], COURSE_STATUS = ['draft', 'published', 'archived'];
+  var COURSE_WRITE = ['code', 'title', 'description', 'department_id', 'applies_to_all', 'level', 'duration_weeks', 'cover_image_path', 'learning_objectives', 'status', 'enrollment_enabled', 'requires_approval'];
+  function ensure(d) { d.courses = d.courses || []; d.enrollments = d.enrollments || []; d.storage = d.storage || []; return d; }
+  function myProfile(d, me) { return d.profiles.filter(function (p) { return p.id === me; })[0]; }
+  function activeStudent(d, me) { var p = me && myProfile(d, me); return !!p && p.account_status === 'active'; }
+  function visibleCourse(d, c, me, adm) {
+    if (adm) return true;
+    var p = activeStudent(d, me) && myProfile(d, me);
+    return !!p && c.status === 'published' && (c.applies_to_all || c.department_id === p.department_id);
+  }
+  function courseCheck(d, row, selfId) { // returns an error object or null; normalises the row like the database trigger
+    row.code = String(row.code == null ? '' : row.code).trim().toUpperCase(); row.title = String(row.title == null ? '' : row.title).trim(); row.description = String(row.description || '').trim();
+    var objs = [];
+    for (var i = 0; i < (row.learning_objectives || []).length; i++) { var o = String(row.learning_objectives[i]).trim(); if (o) { if (o.length > 300) return err('23514', 'objective_too_long'); objs.push(o); } }
+    row.learning_objectives = objs;
+    if (!/^[A-Z0-9][A-Z0-9 ._-]{1,19}$/.test(row.code)) return err('23514', 'courses_code_format');
+    if (row.title.length < 3 || row.title.length > 150) return err('23514', 'courses_title_len');
+    if (row.description.length > 5000) return err('23514', 'courses_description_len');
+    if (!((row.applies_to_all && !row.department_id) || (!row.applies_to_all && row.department_id && d.depts.some(function (x) { return x.id === row.department_id; })))) return err('23514', 'courses_dept_scope');
+    if (COURSE_LEVELS.indexOf(row.level) < 0) return err('23514', 'courses_level_allowed');
+    if (row.duration_weeks != null && !(Number.isInteger(row.duration_weeks) && row.duration_weeks >= 1 && row.duration_weeks <= 260)) return err('23514', 'courses_duration_range');
+    if (COURSE_STATUS.indexOf(row.status) < 0) return err('23514', 'courses_status_allowed');
+    if (objs.length > 20) return err('23514', 'courses_objectives_max');
+    if (row.cover_image_path != null && !/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\.(jpg|jpeg|png|webp)$/.test(row.cover_image_path)) return err('23514', 'courses_cover_path');
+    if (d.courses.some(function (c) { return c.id !== selfId && c.code === row.code; })) return err('23505', 'duplicate key value violates unique constraint "courses_code_key"');
+    return null;
+  }
+  function embed(d, t, r, cols, me, adm) {
+    var o = Object.assign({}, r);
+    if (/departments\(/.test(cols) && (t === 'profiles' || t === 'courses')) { var dp = d.depts.filter(function (x) { return x.id === r.department_id; })[0]; o.departments = dp ? { name: dp.name, slug: dp.slug } : null; }
+    if (t === 'course_enrollments') {
+      if (/courses\(/.test(cols)) { var c = d.courses.filter(function (x) { return x.id === r.course_id; })[0]; o.courses = c && visibleCourse(d, c, me, adm) ? { id: c.id, code: c.code, title: c.title } : null; }
+      if (/profiles\(/.test(cols)) { var p = myProfile(d, r.student_id), dd = p && d.depts.filter(function (x) { return x.id === p.department_id; })[0]; o.profiles = p && (adm || p.id === me) ? { full_name: p.full_name, email: p.email, departments: dd ? { name: dd.name } : null } : null; }
+    }
+    return o;
+  }
+  function Q(table) { this.t = table; this.op = 'select'; this.f = []; this.inf = []; this.or_ = null; this.ord = null; this.rng = null; this.lim = null; this.cnt = null; this.head = false; this.one = null; this.payload = null; this.ret = false; this.cols = '*'; }
+  Q.prototype.select = function (c, o) { this.cols = c || '*'; if (this.op !== 'select') this.ret = true; o = o || {}; this.cnt = o.count || null; this.head = !!o.head; return this; };
   Q.prototype.eq = function (c, v) { this.f.push([c, v]); return this; };
+  Q.prototype.in = function (c, v) { this.inf.push([c, v]); return this; };
+  Q.prototype.limit = function (n) { this.lim = n; return this; };
   Q.prototype.or = function (s) { this.or_ = s; return this; };
   Q.prototype.order = function (c, o) { this.ord = [c, !(o && o.ascending === false)]; return this; };
   Q.prototype.range = function (a, b) { this.rng = [a, b]; return this; };
@@ -88,34 +127,66 @@
   Q.prototype.delete = function () { this.op = 'delete'; return this; };
   Q.prototype.then = function (res, rej) { return Promise.resolve(this.run()).then(res, rej); };
   Q.prototype.run = function () {
-    var d = db(), me = uid(), adm = isAdmin(d), t = this.t, self = this;
+    var d = ensure(db()), me = uid(), adm = isAdmin(d), t = this.t, self = this;
     var denied = { data: null, error: err('42501', 'permission denied for table ' + t, 403) };
-    if (this.op === 'insert' || this.op === 'delete') return denied;           // no client may insert/delete (profiles, admins)
-    var rows;
-    if (t === 'departments') { rows = d.depts.filter(function (x) { return x.is_active || adm; }); if (this.op === 'update') return denied; }
+    var rows, written = null;
+    if (t === 'departments') { if (this.op !== 'select') return denied; rows = d.depts.filter(function (x) { return x.is_active || adm; }); }
     else if (!me) return denied;
-    else if (t === 'profiles') rows = d.profiles.filter(function (p) { return adm || p.id === me; });
-    else if (t === 'admins') rows = d.admins.filter(function (a) { return adm || a.id === me; });
+    else if (t === 'profiles') { if (this.op === 'insert' || this.op === 'delete') return denied; rows = d.profiles.filter(function (p) { return adm || p.id === me; }); }
+    else if (t === 'admins') { if (this.op !== 'select') return denied; rows = d.admins.filter(function (a) { return adm || a.id === me; }); }
+    else if (t === 'courses') {
+      rows = d.courses.filter(function (c) { return visibleCourse(d, c, me, adm); });
+      if (this.op === 'insert') {
+        if (!adm) return { data: null, error: err('42501', 'new row violates row-level security policy for table "courses"', 403) };
+        var row = Object.assign({ description: '', department_id: null, applies_to_all: false, level: 'all', duration_weeks: null, cover_image_path: null, learning_objectives: [], status: 'draft', enrollment_enabled: true, requires_approval: false }, this.payload);
+        if (Object.keys(this.payload).some(function (k) { return COURSE_WRITE.indexOf(k) < 0; })) return { data: null, error: err('42501', 'permission denied for table courses', 403) };
+        var ce = courseCheck(d, row, null); if (ce) return { data: null, error: ce };
+        d.n++; row.id = 'c' + d.n; row.created_by = me; row.created_at = new Date().toISOString(); row.updated_at = row.created_at; row.published_at = row.status === 'published' ? row.created_at : null;
+        d.courses.push(row); save(d); rows = [row]; written = true;
+      }
+    }
+    else if (t === 'course_enrollments') {
+      if (this.op !== 'select') return denied;
+      rows = d.enrollments.filter(function (e) { return adm || e.student_id === me; });
+    }
     else return denied;
-    this.f.forEach(function (x) { rows = rows.filter(function (r) { return r[x[0]] === x[1]; }); });
-    if (this.or_) {
-      var conds = this.or_.split(',').map(function (c) { var p = c.split('.'); return { col: p[0], pat: p.slice(2).join('.') }; });
-      rows = rows.filter(function (r) { return conds.some(function (c) { var re = new RegExp('^' + c.pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$', 'i'); return re.test(String(r[c.col] || '')); }); });
+    if (!written) {
+      this.f.forEach(function (x) { rows = rows.filter(function (r) { return r[x[0]] === x[1]; }); });
+      this.inf.forEach(function (x) { rows = rows.filter(function (r) { return x[1].indexOf(r[x[0]]) > -1; }); });
+      if (this.or_) {
+        var conds = this.or_.split(',').map(function (c) { var p = c.split('.'); return { col: p[0], pat: p.slice(2).join('.') }; });
+        rows = rows.filter(function (r) { return conds.some(function (c) { var re = new RegExp('^' + c.pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$', 'i'); return re.test(String(r[c.col] || '')); }); });
+      }
     }
     if (this.op === 'update') {
-      if (t !== 'profiles') return denied;
-      var allowed = ['full_name', 'phone', 'institution', 'level_of_study'];
-      if (Object.keys(this.payload).some(function (k) { return allowed.indexOf(k) < 0; })) return { data: null, error: err('42501', 'permission denied for table profiles', 403) };
-      rows = rows.filter(function (r) { return r.id === me && r.account_status === 'active'; });
-      var merged = rows.map(function (r) { return Object.assign({}, r, self.payload); });
-      for (var i = 0; i < merged.length; i++) if (checks(merged[i])) return { data: null, error: err(checks(merged[i]), 'check constraint', 400) };
-      rows.forEach(function (r) { Object.assign(r, self.payload); }); save(d);
+      if (t === 'courses') {
+        if (!adm) rows = [];
+        var bad = Object.keys(this.payload).filter(function (k) { return COURSE_WRITE.indexOf(k) < 0; });
+        if (bad.length) return { data: null, error: err('42501', 'permission denied for table courses', 403) };
+        for (var k = 0; k < rows.length; k++) { var m = Object.assign({}, rows[k], this.payload), ce2 = courseCheck(d, m, rows[k].id); if (ce2) return { data: null, error: ce2 }; m.updated_at = new Date().toISOString(); if (m.status === 'published' && !m.published_at) m.published_at = m.updated_at; Object.assign(rows[k], m); }
+        save(d);
+      } else if (t === 'profiles') {
+        var allowed = ['full_name', 'phone', 'institution', 'level_of_study'];
+        if (Object.keys(this.payload).some(function (k2) { return allowed.indexOf(k2) < 0; })) return { data: null, error: err('42501', 'permission denied for table profiles', 403) };
+        rows = rows.filter(function (r) { return r.id === me && r.account_status === 'active'; });
+        var merged = rows.map(function (r) { return Object.assign({}, r, self.payload); });
+        for (var i = 0; i < merged.length; i++) if (checks(merged[i])) return { data: null, error: err(checks(merged[i]), 'check constraint', 400) };
+        rows.forEach(function (r) { Object.assign(r, self.payload); }); save(d);
+      } else return denied;
+      if (!this.ret) return { data: null, error: null };
+    }
+    if (this.op === 'delete') {
+      if (t !== 'courses') return denied;
+      if (!adm) rows = [];
+      for (var q = 0; q < rows.length; q++) if (d.enrollments.some(function (e) { return e.course_id === rows[q].id; })) return { data: null, error: err('23503', 'update or delete on table "courses" violates foreign key constraint', 409) };
+      var gone = rows.slice(); d.courses = d.courses.filter(function (c) { return gone.indexOf(c) < 0; }); save(d);
       if (!this.ret) return { data: null, error: null };
     }
     var total = rows.length;
     if (this.ord) { var c = this.ord[0], asc = this.ord[1]; rows = rows.slice().sort(function (a, b) { return (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (asc ? 1 : -1); }); }
     if (this.rng) rows = rows.slice(this.rng[0], this.rng[1] + 1);
-    rows = rows.map(function (r) { var o = Object.assign({}, r); if (t === 'profiles' && /departments\(/.test(self.cols)) { var dp = d.depts.filter(function (x) { return x.id === r.department_id; })[0]; o.departments = dp ? { name: dp.name, slug: dp.slug } : null; } return o; });
+    if (this.lim != null) rows = rows.slice(0, this.lim);
+    rows = rows.map(function (r) { return embed(d, t, r, self.cols, me, adm); });
     if (this.head) return { data: null, count: total, error: null };
     var out = { count: this.cnt ? total : null, error: null };
     if (this.one) { if (rows.length > 1 || (this.one === 'single' && rows.length === 0)) return { data: null, error: err('PGRST116', 'single row expected', 406) }; out.data = rows[0] || null; }
@@ -126,6 +197,15 @@
   var client = {
     auth: auth,
     from: function (t) { return new Q(t); },
+    storage: { from: function (bucket) { return {
+      upload: async function (path, blob, opts) {
+        var d = ensure(db()); if (!isAdmin(d)) return { data: null, error: { message: 'new row violates row-level security policy', statusCode: '403' } };
+        if (bucket !== 'course-covers' || ['image/jpeg', 'image/png', 'image/webp'].indexOf(opts && opts.contentType) < 0 || blob.size > 1048576) return { data: null, error: { message: 'invalid file', statusCode: '400' } };
+        d.storage.push(path); save(d); return { data: { path: path }, error: null };
+      },
+      remove: async function (paths) { var d = ensure(db()); if (!isAdmin(d)) return { data: [], error: null }; d.storage = d.storage.filter(function (p) { return paths.indexOf(p) < 0; }); save(d); return { data: paths.map(function (p) { return { name: p }; }), error: null }; },
+      getPublicUrl: function (path) { return { data: { publicUrl: 'https://mock.supabase.co/storage/v1/object/public/' + bucket + '/' + path } }; }
+    }; } },
     rpc: async function (name, args) {
       var d = db(), me = uid();
       if (name === 'is_admin') return me ? { data: isAdmin(d), error: null } : { data: null, error: err('42501', 'permission denied', 403) };
@@ -137,6 +217,40 @@
         if (!p) return { data: null, error: err('P0002', 'student_not_found', 404) };
         p.account_status = args.p_status; d.users.forEach(function (u) { if (u.id === p.id) u.banned = args.p_status === 'deactivated'; }); save(d);
         return { data: Object.assign({}, p), error: null };
+      }
+      ensure(d);
+      var ap = activeStudent(d, me), prof = me && myProfile(d, me), nowIso = new Date().toISOString();
+      function er(code, m, st) { return { data: null, error: err(code, m, st || 400) }; }
+      if (name === 'enroll_in_course') {
+        if (!me || !ap) return er('42501', 'not_authorized', 403);
+        var c = d.courses.filter(function (x) { return x.id === args.p_course_id && x.status === 'published'; })[0];
+        if (!c) return er('P0002', 'course_not_available', 404);
+        if (!c.applies_to_all && c.department_id !== prof.department_id) return er('42501', 'wrong_department', 403);
+        if (!c.enrollment_enabled) return er('55000', 'enrollment_closed', 409);
+        var nw = c.requires_approval ? 'pending' : 'active', ex = d.enrollments.filter(function (e) { return e.course_id === c.id && e.student_id === me; })[0];
+        if (ex) { if (ex.status !== 'cancelled') return er('23505', 'already_enrolled', 409); ex.status = nw; ex.status_changed_at = nowIso; save(d); return { data: Object.assign({}, ex), error: null }; }
+        d.n++; var en = { id: 'e' + d.n, course_id: c.id, student_id: me, status: nw, enrolled_at: nowIso, status_changed_at: nowIso, updated_at: nowIso }; d.enrollments.push(en); save(d); return { data: Object.assign({}, en), error: null };
+      }
+      if (name === 'cancel_my_enrollment') {
+        if (!me || !ap) return er('42501', 'not_authorized', 403);
+        var e2 = d.enrollments.filter(function (e) { return e.course_id === args.p_course_id && e.student_id === me && (e.status === 'pending' || e.status === 'active'); })[0];
+        if (!e2) return er('P0002', 'enrollment_not_found', 404);
+        e2.status = 'cancelled'; e2.status_changed_at = nowIso; save(d); return { data: Object.assign({}, e2), error: null };
+      }
+      if (name === 'admin_set_enrollment_status') {
+        if (!isAdmin(d)) return er('42501', 'not_authorized', 403);
+        if (['pending', 'active', 'completed', 'cancelled'].indexOf(args.p_status) < 0) return er('22023', 'invalid_status');
+        var e3 = d.enrollments.filter(function (e) { return e.id === args.p_enrollment_id; })[0];
+        if (!e3) return er('P0002', 'enrollment_not_found', 404);
+        e3.status = args.p_status; e3.status_changed_at = nowIso; save(d); return { data: Object.assign({}, e3), error: null };
+      }
+      if (name === 'admin_course_stats') {
+        if (!isAdmin(d)) return er('42501', 'not_authorized', 403);
+        var cnt = function (f) { return d.courses.filter(f).length; }, ec = function (s2) { return d.enrollments.filter(function (e) { return e.status === s2; }).length; };
+        return { data: { total: d.courses.length, published: cnt(function (x) { return x.status === 'published'; }), unpublished: cnt(function (x) { return x.status === 'draft'; }), archived: cnt(function (x) { return x.status === 'archived'; }),
+          all_departments: cnt(function (x) { return x.applies_to_all; }),
+          by_department: d.depts.slice().sort(function (a, b) { return a.name < b.name ? -1 : 1; }).map(function (dp) { return { department_id: dp.id, name: dp.name, slug: dp.slug, courses: cnt(function (x) { return x.department_id === dp.id; }) }; }),
+          enrollments: { total: d.enrollments.length, pending: ec('pending'), active: ec('active'), completed: ec('completed'), cancelled: ec('cancelled') } }, error: null };
       }
       return { data: null, error: err('404', 'unknown function') };
     }

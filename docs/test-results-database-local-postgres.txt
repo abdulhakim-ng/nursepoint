@@ -1,477 +1,64 @@
+################ rls_tests.sql ################
  act_super 
------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
  act_anon 
-----------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
  act_as 
---------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
  act_super 
------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
  bootstrap_first_admin 
------------------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
  act_as 
---------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
  act_super 
------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
  act_as 
---------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
  act_as 
---------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
  act_super 
------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
  act_as 
---------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
  act_super 
------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
  act_as 
---------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- expect_error 
---------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
  act_super 
------------
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
- ok 
 ----
- 
-(1 row)
-
  act_super 
------------
- 
-(1 row)
-
-
 ===== RESULTS =====
  result |                                     name                                     | detail 
---------+------------------------------------------------------------------------------+--------
  PASS   | departments: exactly three seeded                                            | 
  PASS   | departments: slugs are general-nursing, community-nursing, midwifery         | 
  PASS   | signup: valid sign-up creates a profile with matching department             | 
@@ -552,10 +139,174 @@
  PASS   | audit: anon/authenticated have no access to the private schema               | 
  PASS   | audit: anon cannot execute is_admin / admin_set_student_status               | 
 (79 rows)
-
-
  passed | failed | total 
---------+--------+-------
      79 |      0 |    79
-(1 row)
-
+################ rls_tests_phase3.sql ################
+ act_super 
+----
+ act_anon 
+ act_as 
+----
+----
+----
+----
+----
+----
+ act_as 
+----
+ act_as 
+----
+ act_as 
+----
+ act_as 
+----
+----
+----
+----
+----
+----
+----
+ act_as 
+----
+----
+ act_as 
+----
+----
+ act_as 
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+ act_as 
+----
+ act_as 
+----
+----
+----
+ act_super 
+----
+ act_as 
+ act_anon 
+ act_as 
+----
+ act_as 
+----
+ act_super 
+----
+----
+----
+----
+----
+----
+----
+ act_super 
+===== RESULTS =====
+ result |                                                                 name                                                                 | detail 
+ PASS   | fixtures: 8 courses created, published ones stamped with published_at                                                                | 
+ PASS   | anon: cannot read courses                                                                                                            | 
+ PASS   | anon: cannot read enrollments                                                                                                        | 
+ PASS   | anon: cannot call enroll_in_course                                                                                                   | 
+ PASS   | anon: cannot call admin_course_stats                                                                                                 | 
+ PASS   | anon: cannot insert a course                                                                                                         | 
+ PASS   | student GN: sees exactly published GN courses + all-department courses (GN101, GN102, GN103, ALL100)                                 | 
+ PASS   | student GN: cannot see unpublished/draft course                                                                                      | 
+ PASS   | student GN: cannot see archived course                                                                                               | 
+ PASS   | student GN: cannot see Midwifery or Community courses                                                                                | 
+ PASS   | student GN: search by code works (RLS applies to filters)                                                                            | 
+ PASS   | student GN: search by title works                                                                                                    | 
+ PASS   | student MW: sees MW101 and ALL100 only                                                                                               | 
+ PASS   | student CN: sees CN101 and ALL100 only                                                                                               | 
+ PASS   | deactivated student: sees no courses                                                                                                 | 
+ PASS   | deactivated student: cannot enroll                                                                                                   | 
+ PASS   | student: cannot create a course                                                                                                      | 
+ PASS   | student: cannot edit a course (0 rows affected)                                                                                      | 
+ PASS   | student: cannot publish a draft (0 rows affected)                                                                                    | 
+ PASS   | student: cannot delete a course (0 rows affected)                                                                                    | 
+ PASS   | student: cannot call admin_course_stats                                                                                              | 
+ PASS   | student: cannot call admin_set_enrollment_status                                                                                     | 
+ PASS   | student: cannot change own department through profiles                                                                               | 
+ PASS   | student: cannot make themselves admin                                                                                                | 
+ PASS   | enroll: GN student enrols in GN101 (open course) -> active                                                                           | 
+ PASS   | enroll: duplicate enrollment is refused                                                                                              | 
+ PASS   | enroll: other department course refused (Midwifery)                                                                                  | 
+ PASS   | enroll: other department course refused (Community)                                                                                  | 
+ PASS   | enroll: unpublished (draft) course refused                                                                                           | 
+ PASS   | enroll: archived course refused                                                                                                      | 
+ PASS   | enroll: course with enrollment closed refused                                                                                        | 
+ PASS   | enroll: unknown course refused                                                                                                       | 
+ PASS   | enroll: approval-required course starts as pending                                                                                   | 
+ PASS   | enroll: all-departments course can be joined by any department                                                                       | 
+ PASS   | enroll: direct INSERT into enrollments refused                                                                                       | 
+ PASS   | enroll: direct UPDATE of enrollment refused                                                                                          | 
+ PASS   | enroll: direct DELETE of enrollment refused                                                                                          | 
+ PASS   | enroll: student sees exactly their own 3 enrollments                                                                                 | 
+ PASS   | enroll: another student sees none of those enrollments                                                                               | 
+ PASS   | enroll: student cannot cancel another student's enrollment                                                                           | 
+ PASS   | enroll: MW student enrols in own course                                                                                              | 
+ PASS   | enroll: MW student refused GN course                                                                                                 | 
+ PASS   | cancel: student cancels own enrollment                                                                                               | 
+ PASS   | cancel: cancelling twice is refused                                                                                                  | 
+ PASS   | re-enroll after cancel re-opens the same row (still one row for that course)                                                         | 
+ PASS   | admin: sees all 8 courses incl. draft and archived                                                                                   | 
+ PASS   | admin: creates a course for one department; code normalised, spaces trimmed, creator recorded, draft has no published_at             | 
+ PASS   | admin: creates an all-departments course                                                                                             | 
+ PASS   | admin: duplicate course code refused                                                                                                 | 
+ PASS   | admin: duplicate code differing only by case/spaces refused                                                                          | 
+ PASS   | admin: all-departments flag together with a department refused                                                                       | 
+ PASS   | admin: no department and not all-departments refused                                                                                 | 
+ PASS   | admin: invalid level refused                                                                                                         | 
+ PASS   | admin: duration 0 refused                                                                                                            | 
+ PASS   | admin: invalid status refused                                                                                                        | 
+ PASS   | admin: more than 20 objectives refused                                                                                               | 
+ PASS   | admin: objective over 300 characters refused                                                                                         | 
+ PASS   | admin: bad course code format refused                                                                                                | 
+ PASS   | admin: title shorter than 3 characters refused                                                                                       | 
+ PASS   | admin: cover path with traversal refused                                                                                             | 
+ PASS   | admin: valid cover path accepted                                                                                                     | 
+ PASS   | admin: cannot write protected column created_by                                                                                      | 
+ PASS   | admin: cannot write published_at directly                                                                                            | 
+ PASS   | admin: cannot rewrite id                                                                                                             | 
+ PASS   | admin: edits a course                                                                                                                | 
+ PASS   | admin: publishing sets published_at                                                                                                  | 
+ PASS   | admin: unpublishing keeps the course but hides it from students (see below)                                                          | 
+ PASS   | admin: archives a course                                                                                                             | 
+ PASS   | admin: deletes a course that has no enrollments                                                                                      | 
+ PASS   | admin: cannot delete a course that has enrollments (archive instead)                                                                 | 
+ PASS   | admin: sees all enrollments of all students                                                                                          | 
+ PASS   | admin: can read student name through enrollments                                                                                     | 
+ PASS   | admin: approves a pending enrollment                                                                                                 | 
+ PASS   | admin: marks an enrollment completed                                                                                                 | 
+ PASS   | admin: deactivates (cancels) an enrollment                                                                                           | 
+ PASS   | admin: invalid enrollment status refused                                                                                             | 
+ PASS   | admin: unknown enrollment refused                                                                                                    | 
+ PASS   | enrollment: course/student cannot be re-pointed (trigger)                                                                            | 
+ PASS   | student: cannot cancel a completed enrollment                                                                                        | 
+ PASS   | student: course unpublished by admin disappears from the student                                                                     | 
+ PASS   | stats: totals equal the real row counts                                                                                              | 
+ PASS   | stats: per-department list has the three departments and correct GN count                                                            | 
+ PASS   | stats: enrollment counts equal the real rows                                                                                         | 
+ PASS   | storage: bucket exists, public, 1 MB limit, images only                                                                              | 
+ PASS   | storage: student cannot upload a cover                                                                                               | 
+ PASS   | storage: anon cannot upload a cover                                                                                                  | 
+ PASS   | storage: admin can upload a cover                                                                                                    | 
+ PASS   | storage: student cannot delete or change a cover (0 rows)                                                                            | 
+ PASS   | audit: anon has no privileges on courses or enrollments                                                                              | 
+ PASS   | audit: authenticated table-level privileges are exactly the intended set (course INSERT/UPDATE are column-level, audited separately) | 
+ PASS   | audit: authenticated may write only 12 safe course columns                                                                           | 
+ PASS   | audit: RLS enabled on all five public tables                                                                                         | 
+ PASS   | audit: anon cannot execute any new function                                                                                          | 
+ PASS   | audit: new tables use ON DELETE RESTRICT for courses (cannot lose enrollments by deleting a course)                                  | 
+ PASS   | audit: exactly three departments still exist (no duplicates created by Phase 3)                                                      | 
+(95 rows)
+ passed | failed | total 
+     95 |      0 |    95

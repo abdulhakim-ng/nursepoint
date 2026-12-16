@@ -49,10 +49,11 @@ PASS admin: reactivate student
 PASS reactivated student can log in again
 PASS deactivated admin loses access
 PASS no JavaScript errors in the main flow
-PASS config: with the shipped empty settings the site says it is not connected (does not pretend to work)
+PASS config: with EMPTY settings the site says it is not connected (does not pretend to work)
 PASS config: dashboard stays closed when not configured
 PASS config: no JavaScript errors when not configured
 PASS config: a service_role/secret key in the public config is detected and refused
+PASS config: the shipped settings file contains only a https project URL and a sb_publishable_ key (no secret key)
 PASS secrets: no service-role/secret key or JWT found in any website file
 PASS layout 360px: no JavaScript errors
 PASS layout 390px: no JavaScript errors
@@ -61,4 +62,4 @@ PASS layout 768px: no JavaScript errors
 PASS layout 1024px: no JavaScript errors
 PASS layout 1440px: no JavaScript errors
 PASS layout: no horizontal scrolling / tiny tap targets at 360, 390, 430, 768, 1024, 1440 px on login, register, forgot, reset, dashboard, admin login, admin dashboard
-MOCK-SUPABASE FRONTEND TESTS: 63 passed, 0 failed, 63 total
+MOCK-SUPABASE FRONTEND TESTS: 64 passed, 0 failed, 64 total

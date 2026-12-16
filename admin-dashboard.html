@@ -20,9 +20,17 @@
 <div class="note" id="guard-msg" role="status">Checking your access…</div>
 <div id="admin" hidden>
 <div class="dash-head"><div><h2 id="ad-welcome"></h2><p>Real figures from the database.</p></div><button class="btn btn-outline btn-sm" type="button" data-logout="admin-login.html">Log out</button></div>
+<nav class="subnav" aria-label="Admin sections"><a href="admin-dashboard.html" aria-current="page">Overview and students</a><a href="admin-courses.html">Courses</a><a href="admin-enrollments.html">Enrollments</a></nav>
 <h3 class="sec-title" style="margin-top:0">Overview</h3>
 <div class="stats"><div class="stat"><strong id="ov-total">–</strong><span>Total students</span></div><div class="stat"><strong id="ov-active">–</strong><span>Active</span></div><div class="stat"><strong id="ov-deact">–</strong><span>Deactivated</span></div></div>
 <div class="stats" id="ov-depts" aria-label="Students per department"></div>
+<h3 class="sec-title" id="cs-h">Courses</h3>
+<div class="note" id="cs-note" hidden>Course statistics are not available yet. Apply migrations 0006 to 0008 in Supabase (see docs).</div>
+<div class="stats"><div class="stat"><strong id="cs-total">–</strong><span>Total courses</span></div><div class="stat"><strong id="cs-published">–</strong><span>Published courses</span></div><div class="stat"><strong id="cs-unpub">–</strong><span>Unpublished courses</span></div><div class="stat"><strong id="cs-archived">–</strong><span>Archived courses</span></div></div>
+<div class="stats" id="cs-depts" aria-label="Courses per department"></div>
+<h4 style="margin:0 0 8px;color:var(--navy)">Enrollments</h4>
+<div class="stats"><div class="stat"><strong id="ce-total">–</strong><span>Total enrollments</span></div><div class="stat"><strong id="ce-pending">–</strong><span>Pending</span></div><div class="stat"><strong id="ce-active">–</strong><span>Active</span></div><div class="stat"><strong id="ce-completed">–</strong><span>Completed</span></div><div class="stat"><strong id="ce-cancelled">–</strong><span>Cancelled</span></div></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px"><a class="btn btn-navy" href="admin-courses.html"><svg class="ic " aria-hidden="true"><use href="#i-cap"/></svg> Manage courses</a><a class="btn btn-green" href="admin-enrollments.html"><svg class="ic " aria-hidden="true"><use href="#i-users"/></svg> Manage enrollments</a></div>
 <h3 class="sec-title" id="stu-h">Student management</h3>
 <div class="toolbar3"><div class="field"><label for="s-search">Search name or email</label><input id="s-search" type="search" autocomplete="off"></div>
 <div class="field"><label for="s-dept">Department</label><select id="s-dept"><option value="">All departments</option></select></div>
@@ -37,7 +45,7 @@
 <div class="form-status" id="sd-msg" role="status" aria-live="polite"></div></section>
 <h3 class="sec-title">My admin profile</h3>
 <section class="card"><dl class="kv"><dt>Name</dt><dd id="ap-name"></dd><dt>Email</dt><dd id="ap-email"></dd><dt>Status</dt><dd id="ap-status"></dd><dt>Admin since</dt><dd id="ap-since"></dd></dl></section>
-<h3 class="sec-title">Not built yet</h3><div class="later"><span>Department management – later phase</span><span>Book management – later phase</span><span>Course management – later phase</span><span>Lecture notes – later phase</span><span>Past questions – later phase</span><span>CBT management – later phase</span><span>Orders and payments – later phase</span><span>Notifications – later phase</span><span>Website settings – later phase</span></div>
+<h3 class="sec-title">Not built yet</h3><div class="later"><span>Department management – later phase</span><span>Book management – later phase</span><span>Lecture notes – later phase</span><span>Past questions – later phase</span><span>CBT management – later phase</span><span>Orders and payments – later phase</span><span>Notifications – later phase</span><span>Website settings – later phase</span></div>
 </div></div></main>
 <footer class="site-footer"><div class="footer-grid">
 <div><a class="brand" href="index.html" aria-label="NursePoint Academy home"><svg class="logo-mark" aria-hidden="true"><use href="#logo-mark"/></svg><span class="brand-text"><span class="brand-name">NURSEPOINT<b>ACADEMY</b></span><span class="brand-tag">Knowledge • Skills • Excellence</span></span></a></div>

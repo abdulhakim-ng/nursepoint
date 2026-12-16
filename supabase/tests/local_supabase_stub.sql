@@ -1,8 +1,10 @@
 -- TEST-ONLY. Minimal stand-in for the parts of Supabase that the migrations depend on, so the migrations
 -- and RLS policies can be exercised on a plain PostgreSQL server. NEVER run this in a Supabase project.
-create role anon          nologin;
-create role authenticated nologin;
-create role service_role  nologin bypassrls;
+do $$ begin
+  begin create role anon          nologin;              exception when duplicate_object then null; end;
+  begin create role authenticated nologin;              exception when duplicate_object then null; end;
+  begin create role service_role  nologin bypassrls;    exception when duplicate_object then null; end;
+end $$;
 
 create schema auth;
 create table auth.users (
@@ -25,3 +27,17 @@ grant execute on function auth.uid() to anon, authenticated;
 alter default privileges in schema public grant all on tables    to anon, authenticated, service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+
+-- Phase 3 (TEST-ONLY): minimal imitation of Supabase Storage tables so migration 0008 can be exercised.
+create schema storage;
+create table storage.buckets (
+  id text primary key, name text not null, public boolean default false,
+  file_size_limit bigint, allowed_mime_types text[]
+);
+create table storage.objects (
+  id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text, owner uuid
+);
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated;
+grant all on storage.objects to anon, authenticated;   -- Supabase grants this by default; RLS policies are what protect it
+grant select on storage.buckets to anon, authenticated;

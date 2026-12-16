@@ -1,0 +1,87 @@
+PASS admin courses: department choices are the three departments plus "all departments"
+PASS admin courses: empty database shows zero statistics and an empty-state message
+PASS admin: creates a course for one department (code upper-cased, department assigned, draft, creator recorded)
+PASS admin: blank objective lines are dropped
+PASS admin: success message shown and statistics update (1 total, 1 unpublished)
+PASS admin: assigns a course to ALL departments (no single department, published date recorded)
+PASS admin: duplicate course code is refused with a clear message
+PASS admin: invalid duration is refused
+PASS admin: missing title is blocked by form validation
+PASS admin: four courses stored with correct departments
+PASS admin: edit form is filled with the saved values
+PASS admin: edits course information (title, duration, updated date)
+PASS admin: publishes a course
+PASS admin: unpublishes a course (kept as draft)
+PASS admin: search by title
+PASS admin: search by code
+PASS admin: filter by department
+PASS admin: filter "courses for all departments"
+PASS admin: filter by status (draft)
+PASS admin: uploads a cover image (shrunk JPEG stored, path saved on the course)
+PASS admin: removes a cover image (path cleared and file deleted)
+PASS admin: a non-image file is refused
+PASS admin: archives a course
+PASS admin: deletes a course that has no enrollments
+PASS admin dashboard statistics come from the database (total 3, published 3)
+PASS admin courses: no JavaScript errors
+PASS student GN: sees only published GN courses and all-department courses
+PASS student GN: does not see unpublished, archived, Midwifery or Community courses
+PASS student: course cards show code, department, level and duration
+PASS student: search by title
+PASS student: search by code
+PASS student: no match shows an empty message
+PASS student: filter by courses for all departments
+PASS student: filter by my department
+PASS student: closed course shows "Enrollment closed" and no enroll button
+PASS enrollment: student enrolls (active, date recorded, one row)
+PASS enrollment: duplicate enrollment is refused
+PASS enrollment: approval-required course starts as Pending
+PASS security: enrolling in another department is refused
+PASS security: enrolling in an unpublished course is refused
+PASS security: enrolling in an archived course is refused
+PASS security: enrolling where enrollment is closed is refused
+PASS security: student cannot insert an enrollment directly
+PASS security: student cannot change enrollment status directly
+PASS security: student cannot create / edit / delete courses
+PASS security: student cannot read the course the other department owns, even by id
+PASS security: student cannot use admin functions
+PASS student: "My enrolled courses" tab lists only enrolled courses
+PASS course details: shows title, code, department, level, duration, description, objectives and enrollment status
+PASS enrollment: student cancels own enrollment (status Cancelled, button changes to Enroll again)
+PASS enrollment: re-enrolling re-opens the same row (no duplicate)
+PASS course details: another department's course is not available
+PASS course details: unpublished course is not available
+PASS course details: malformed id is rejected
+PASS student dashboard: real course figures (4 available, 2 enrolled, 1 active, 0 completed, 1 pending)
+PASS student dashboard: lists enrolled courses with links
+PASS student dashboard: existing sections still present (profile, department, edit form, coming-soon cards)
+PASS student MW: sees Midwifery and all-department courses only
+PASS student CN: sees Community and all-department courses only
+PASS security: student is refused at the admin courses page (and signed out)
+PASS security: student is refused at the admin enrollments page
+PASS security: logged-out visitor is sent to login from My Courses
+PASS security: logged-out visitor is sent to login from course details
+PASS student pages: no JavaScript errors
+PASS course details: approval course shows Pending after requesting
+PASS admin enrollments: lists enrolled students with name, email, department, course and status
+PASS admin enrollments: statistics come from real rows (2 total, 1 pending, 1 active)
+PASS admin enrollments: approves a pending enrollment
+PASS admin enrollments: marks an enrollment completed
+PASS admin enrollments: deactivates (cancels) an enrollment
+PASS admin enrollments: re-activates an enrollment
+PASS admin enrollments: search by student name
+PASS admin enrollments: filter by course
+PASS admin enrollments: filter by status
+PASS admin: a course with enrolled students cannot be deleted (told to archive instead)
+PASS student: a course the admin unpublished disappears from the student (enrollment record is kept)
+PASS admin dashboard: course and enrollment statistics are real (2 courses, 1 published, 1 unpublished; 2 enrollments)
+PASS admin dashboard: existing student management still works (student table loads)
+PASS admin enrollments: no JavaScript errors
+PASS layout 360px: no JavaScript errors on the course pages
+PASS layout 390px: no JavaScript errors on the course pages
+PASS layout 430px: no JavaScript errors on the course pages
+PASS layout 768px: no JavaScript errors on the course pages
+PASS layout 1024px: no JavaScript errors on the course pages
+PASS layout 1440px: no JavaScript errors on the course pages
+PASS layout: no horizontal scrolling / tiny tap targets at 360, 390, 430, 768, 1024, 1440 px on admin courses (list and form), admin enrollments, admin dashboard, My Courses, course details, student dashboard
+MOCK-SUPABASE PHASE 3 FRONTEND TESTS: 86 passed, 0 failed, 86 total

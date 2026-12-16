@@ -205,9 +205,11 @@ with sync_playwright() as p:
 
     # ======================= CONFIGURATION SAFETY =======================
     c = br.new_context(viewport={'width': 390, 'height': 800}); c.route(re.compile(r'https://cdn\.jsdelivr\.net/.*'), lambda r: r.fulfill(status=200, content_type='application/javascript', body=MOCK))
-    c.route(re.compile(r'https://fonts\..*'), lambda r: r.fulfill(status=200, content_type='text/css', body='')); pg = c.new_page(); errs = js_errors(pg)
+    c.route(re.compile(r'https://fonts\..*'), lambda r: r.fulfill(status=200, content_type='text/css', body=''))
+    c.route(re.compile(r'.*/assets/js/supabase-config\.js$'), lambda r: r.fulfill(status=200, content_type='application/javascript', body='window.NP_SUPABASE={url:"",publishableKey:""};'))   # simulates a fresh copy of the site with empty settings
+    pg = c.new_page(); errs = js_errors(pg)
     pg.goto(BASE + 'login.html'); pg.fill('#l-email', 'a@b.co'); pg.fill('#l-pw', 'Passw0rdX'); submit(pg); s = status(pg)
-    chk('config: with the shipped empty settings the site says it is not connected (does not pretend to work)', 'not connected' in pg.inner_text('[data-needs-config]') and 'not connected' in s, s)
+    chk('config: with EMPTY settings the site says it is not connected (does not pretend to work)', 'not connected' in pg.inner_text('[data-needs-config]') and 'not connected' in s, s)
     pg.goto(BASE + 'dashboard.html'); pg.wait_for_timeout(300)
     chk('config: dashboard stays closed when not configured', pg.locator('#dash').is_hidden() and 'not connected' in pg.inner_text('#guard-msg'))
     chk('config: no JavaScript errors when not configured', not errs, str(errs[:3])); c.close()
@@ -223,6 +225,8 @@ with sync_playwright() as p:
             if f.endswith(('.js', '.css', '.html')):
                 t = open(os.path.join(dp, f)).read()
                 if re.search(r'sb_secret_[A-Za-z0-9]|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.', t): leaks.append(f)
+    shipped = open(os.path.join(ROOT, 'assets/js/supabase-config.js')).read()
+    chk('config: the shipped settings file contains only a https project URL and a sb_publishable_ key (no secret key)', re.search(r'url:\s*"https://[a-z0-9]+\.supabase\.co"', shipped) and re.search(r'publishableKey:\s*"sb_publishable_', shipped) and 'sb_secret_' not in re.sub(r'/\*.*?\*/', '', shipped, flags=re.S))
     chk('secrets: no service-role/secret key or JWT found in any website file', not leaks, str(leaks))
 
     # ======================= LAYOUT AT SIX WIDTHS (mock data) =======================

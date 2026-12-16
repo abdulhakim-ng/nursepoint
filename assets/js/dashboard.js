@@ -27,6 +27,26 @@
     if (!r.data || !r.data.length) { NP.setStatus(form, 'Your details could not be saved. Your account may be deactivated.', 'error'); return; }
     render(r.data[0]); NP.setStatus(form, 'Your details have been saved.', 'ok');
   };
+  /* Real course figures for the dashboard (from the database; shows a neutral note if courses are not set up yet). */
+  async function courseSummary(sb) {
+    var note = $('#dc-note');
+    try {
+      var c = await sb.from('courses').select('id', { count: 'exact', head: true });
+      var e = await sb.from('course_enrollments').select('status,enrolled_at,courses(id,code,title)').order('enrolled_at', { ascending: false });
+      if (c.error || e.error) { note.textContent = 'Course information is not available yet.'; note.hidden = false; return; }
+      var rows = e.data || [], by = { pending: 0, active: 0, completed: 0, cancelled: 0 };
+      rows.forEach(function (r) { by[r.status]++; });
+      t('dc-available', c.count); t('dc-enrolled', by.pending + by.active + by.completed);
+      t('dc-active', by.active); t('dc-completed', by.completed); t('dc-pending', by.pending);
+      var list = $('#dc-list'); list.textContent = '';
+      rows.filter(function (r) { return r.status !== 'cancelled' && r.courses; }).slice(0, 5).forEach(function (r) {
+        var li = document.createElement('li'), a = document.createElement('a');
+        a.href = 'course.html?id=' + encodeURIComponent(r.courses.id); a.textContent = r.courses.code + ' - ' + r.courses.title; li.appendChild(a);
+        var s = document.createElement('span'); s.className = 'status-pill ' + r.status; s.style.marginLeft = '8px'; s.textContent = NP.ENROLL_STATUS[r.status]; li.appendChild(s); list.appendChild(li);
+      });
+      $('#dc-empty').hidden = list.children.length > 0;
+    } catch (x) { note.textContent = 'Course information is not available yet.'; note.hidden = false; }
+  }
   document.addEventListener('DOMContentLoaded', async function () {
     var msg = $('#guard-msg'), box = $('#dash'), banner = $('[data-needs-config]');
     var prob = NP.configProblem(), sb = NP.client();
@@ -44,7 +64,7 @@
         msg.textContent = 'No student profile was found for this account. Please contact the academy.'; return;
       }
       if (q.data.account_status !== 'active') { await sb.auth.signOut(); NP.flash('This account has been deactivated. Please contact the academy.', 'error'); location.replace('login.html'); return; }
-      render(q.data); msg.hidden = true; box.hidden = false;
+      render(q.data); msg.hidden = true; box.hidden = false; courseSummary(sb);
       sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') location.replace('login.html?loggedout=1'); });
     } catch (e) { msg.textContent = 'Something went wrong while loading your dashboard. Please refresh the page.'; }
   });

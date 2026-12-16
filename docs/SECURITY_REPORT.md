@@ -41,3 +41,43 @@ No INSERT/DELETE policy on profiles (rows are created only by the signup trigger
 3. **Client-side guards are convenience only.** The real protection is RLS/RPC in the database.
 4. **Email limits:** built-in Supabase email is for testing only; set custom SMTP before launch.
 5. **Not tested against a real Supabase project** (see TEST_REPORT.md).
+
+---
+# Phase 3 additions (courses and enrollments)
+
+## New tables
+| Table | Purpose |
+|---|---|
+| `public.courses` | Course catalogue. `department_id` is set for one department; `applies_to_all = true` (with no department) for all departments. Status: draft / published / archived. |
+| `public.course_enrollments` | One row per student per course (unique), status pending / active / completed / cancelled. |
+| `storage.objects` (bucket `course-covers`) | Cover pictures. Public read, admin-only write, 1 MB, JPEG/PNG/WebP only. |
+
+## RLS and grants (migrations 0006-0008; all default Supabase grants removed first)
+| Object | Rule |
+|---|---|
+| courses (anon) | no access at all |
+| courses SELECT (student) | `courses_select_student`: only an ACTIVE student, only `published`, only own department or `applies_to_all` |
+| courses SELECT/INSERT/UPDATE/DELETE | `courses_*_admin`: administrators only |
+| courses columns | website users can write only 12 columns; `id`, `created_by`, `created_at`, `updated_at`, `published_at` are set by the database (trigger) and cannot be written |
+| course_enrollments | SELECT own rows (`enrollments_select_own`) or all rows for admins; NO insert/update/delete grants for anyone from the website |
+| `enroll_in_course` | SECURITY DEFINER; checks logged in, active student, published course, enrollment open, department matches or all-departments, no duplicate (a cancelled row is re-opened, not duplicated) |
+| `cancel_my_enrollment` | only the caller's own pending/active enrollment |
+| `admin_set_enrollment_status`, `admin_course_stats` | administrators only (checked inside the function) |
+| storage `course-covers` | insert/update/delete/select policies require `public.is_admin()` |
+All functions: `set search_path = ''`, EXECUTE revoked from `public, anon, authenticated`, then granted to `authenticated` only (the Phase 2 bug lesson applied from the start).
+
+## Privilege-escalation review (Phase 3)
+- Students cannot create, edit, publish, delete or archive courses (RLS + column grants; tested: 0 rows affected / error 42501).
+- Students cannot enroll in unpublished, archived, other-department or closed courses, cannot insert/update/delete enrollment rows directly, cannot cancel another student's enrollment, cannot complete their own enrollment, cannot reach admin functions (all tested).
+- Department cannot be changed through enrollment (enrollment functions never write `profiles`; Phase 2 column grants still block `department_id`).
+- Nobody can make themselves an administrator (no write path to `admins`).
+- A deactivated student sees no courses and cannot enroll.
+- A course with enrollments cannot be deleted (ON DELETE RESTRICT); archive it instead. Deleting a student's auth account removes their enrollments (CASCADE).
+- Cover paths are validated (no `..`, no folders outside the bucket pattern, image extensions only).
+
+## Known trade-offs (Phase 3)
+1. **Cover images are public.** Anyone who knows the long random file name can open a cover picture, even of an unpublished course. The course list itself stays protected, so students are never given the file name of an unpublished course. Covers are not confidential. If you later want private covers we would switch to signed URLs (still free).
+2. Archived courses keep reserving their course code.
+3. If an admin moves a course to another department, existing enrollments stay (history is kept).
+4. The student course list loads up to 500 courses and searches in the browser, which is fine for a department catalogue; very large catalogues would need server-side paging.
+5. Real-Supabase behaviour (storage policies on a real project, email, CDN) is unverified until you run `docs/LIVE_TEST_CHECKLIST_PHASE3.md`.

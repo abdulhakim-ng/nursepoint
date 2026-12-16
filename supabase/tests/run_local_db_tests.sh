@@ -10,5 +10,12 @@ su postgres -c "$PGBIN/pg_ctl -D $DIR/data -o '-p $PORT -k $DIR' -l $DIR/log -w 
 trap 'su postgres -c "$PGBIN/pg_ctl -D $DIR/data -m immediate stop >/dev/null"; rm -rf "$DIR"' EXIT
 export PGHOST=$DIR PGPORT=$PORT PGUSER=postgres
 psql -qX -d postgres -c "create database nursepoint_test" >/dev/null
-psql -qX -d nursepoint_test -v ON_ERROR_STOP=1 -f "$HERE/local_supabase_stub.sql" >/dev/null
-psql -qX -d nursepoint_test -v ON_ERROR_STOP=1 -f "$HERE/rls_tests.sql" 2>&1 | grep -v "^INSERT\|^CREATE\|^ALTER\|^GRANT\|^REVOKE\|^SET\|^RESET\|^DO$" 
+FILTER='^INSERT\|^CREATE\|^ALTER\|^GRANT\|^REVOKE\|^SET\|^RESET\|^DO$\|^UPDATE\|^ expect_error\|^ ok \|^-----\|^(1 row)\|^ *$'
+cd "$HERE"
+for SUITE in rls_tests.sql rls_tests_phase3.sql; do
+  DB=nursepoint_$(echo "$SUITE" | tr -c 'a-z0-9\n' '_')
+  psql -qX -d postgres -c "create database $DB" >/dev/null
+  psql -qX -d "$DB" -v ON_ERROR_STOP=1 -f "$HERE/local_supabase_stub.sql" >/dev/null
+  echo "################ $SUITE ################"
+  psql -qX -d "$DB" -v ON_ERROR_STOP=1 -f "$HERE/$SUITE" 2>&1 | grep -v "$FILTER" || true
+done

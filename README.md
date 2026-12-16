@@ -1,4 +1,8 @@
-# NURSEPOINT ACADEMY - Phase 2 (Authentication, Database, Dashboards)
+# NURSEPOINT ACADEMY - Phase 3 (Department and Courses Management, on top of Phase 2)
+
+Phase 3 start here: `docs/APPLY_PHASE3_MIGRATIONS.md`, then `docs/LIVE_TEST_CHECKLIST_PHASE3.md`, `docs/PHASE3_REPORT.md`.
+
+## Phase 2 notes (still valid)
 
 Knowledge - Skills - Excellence. Static HTML/CSS/JS site + Supabase (your own separate project).
 
