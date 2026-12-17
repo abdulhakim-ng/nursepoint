@@ -32,6 +32,11 @@
     [['total', 'bk-total'], ['published', 'bk-published'], ['unpublished', 'bk-unpub'], ['featured', 'bk-featured']].forEach(function (k) { $('#' + k[1]).textContent = s ? s[k[0]] : '?'; });
     if (!s) $('#bk-note').hidden = false;
   }
+  async function loadPaymentStats() {
+    var r = await sb.rpc('admin_payment_stats'), s = r.error ? null : r.data;
+    [['successful', 'pm-successful'], ['pending', 'pm-pending'], ['refund_requests_open', 'pm-open']].forEach(function (k) { $('#' + k[1]).textContent = s ? s[k[0]] : '?'; });
+    $('#pm-collected').textContent = s ? NP.naira(s.collected_total) : '?'; if (!s) $('#pm-note').hidden = false;
+  }
   async function loadStudents() {
     var term = $('#s-search').value.replace(/[%,()*\\"'`]/g, '').trim(), dept = $('#s-dept').value, status = $('#s-status').value;
     var q = sb.from('profiles').select('id,full_name,email,phone,institution,level_of_study,account_status,created_at,departments(name,slug)', { count: 'exact' })
@@ -97,7 +102,7 @@
       depts = dr.data || [];
       depts.forEach(function (d) { var o = el('option', d.name); o.value = d.id; $('#s-dept').appendChild(o); });
       msg.hidden = true; $('#admin').hidden = false;
-      await loadOverview(); await loadCourseStats(); await loadBookStats(); await loadStudents();
+      await loadOverview(); await loadCourseStats(); await loadBookStats(); await loadPaymentStats(); await loadStudents();
       $('#s-search').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { page = 0; loadStudents(); }, 300); });
       ['s-dept', 's-status'].forEach(function (id) { $('#' + id).addEventListener('change', function () { page = 0; loadStudents(); }); });
       $('#pg-prev').addEventListener('click', function () { if (page > 0) { page--; loadStudents(); } });

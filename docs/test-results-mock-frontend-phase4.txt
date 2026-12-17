@@ -57,7 +57,7 @@ PASS bookstore: filter by subject
 PASS bookstore: department filter keeps ALL-department books and hides other departments
 PASS bookstore: card without access has only "View details"; free-read card also has "Read"
 PASS details: shows title, author, department, subject, year, ISBN, description and table of contents
-PASS details: paid book without access shows prices, a clear message, and NO Read/Download buttons
+PASS details: paid book without access shows prices, a clear message, and NO Read/Download buttons (a Buy link is shown instead)
 PASS details: free Read Online shows Read button; paid Download (300) shows no download button
 PASS details: Download not offered shows "not available" and no download button
 PASS details: fully free book offers both Read and Download

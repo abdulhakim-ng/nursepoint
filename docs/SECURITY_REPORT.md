@@ -115,3 +115,6 @@ Students cannot: change prices, add/edit/delete books, create or alter purchases
 2. A student who loses access (price raised from free to paid, revoked) loses new file requests at once, but a signed link already issued works until it expires (60 seconds to 5 minutes).
 3. PDF.js is loaded from the jsDelivr CDN without an integrity hash (as is supabase-js already). A later hardening step is to host both files in the repository with pinned hashes.
 4. Books and covers are visible to signed-in users only; the public home page shows a log-in prompt instead of books.
+
+## Payments phase (Phase 5)
+Secret key only in Edge Function secrets; server-side price/fee; verification with Paystack before access; signed idempotent webhook; students cannot write purchases; live key refused until approved; Read Online never grants download. See `PHASE5_REPORT.md` section 4.

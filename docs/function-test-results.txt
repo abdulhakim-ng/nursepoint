@@ -1,0 +1,80 @@
+  1 | PASS | init: no Authorization header -> 401
+  2 | PASS | init: invalid session token -> 401
+  3 | PASS | init: GET -> 405
+  4 | PASS | init: CORS preflight allowed for the GitHub Pages origin
+  5 | PASS | init: CORS not granted to other origins
+  6 | PASS | init: invalid book id -> 400
+  7 | PASS | init: invalid purchase type -> 400
+  8 | PASS | init: malformed JSON -> 400
+  9 | PASS | init: missing secret key -> 503 and nothing recorded
+ 10 | PASS | init: malformed secret key -> 503
+ 11 | PASS | init: payments switched off by the owner -> 503
+ 12 | PASS | init: LIVE key refused while live mode is not approved -> 403, nothing sent to Paystack
+ 13 | PASS | init: LIVE key accepted once the owner approved live mode
+ 14 | PASS | init: success returns a Paystack checkout URL and a reference
+ 15 | PASS | init: amount sent to Paystack is the DATABASE total in kobo (50763), not the browser value
+ 16 | PASS | init: e-mail sent to Paystack is the logged-in student's, not the one in the request
+ 17 | PASS | init: currency NGN, reference matches, callback URL points to payment-result.html
+ 18 | PASS | init: Paystack was called with the secret key in the Authorization header (server side)
+ 19 | PASS | init: pending record = price 500 + fee 7.63 = 507.63, owned by the session user (not student_id from body)
+ 20 | PASS | init: no access exists yet
+ 21 | PASS | init: response never contains the secret key
+ 22 | PASS | init: second click re-uses the same pending payment (no duplicate, no second Paystack call)
+ 23 | PASS | init: only one pending row for that item
+ 24 | PASS | init: student of another department -> 404
+ 25 | PASS | init: free book -> 409 (no payment)
+ 26 | PASS | init: free Read Online of a paid-download book -> 409
+ 27 | PASS | init: draft book -> 404
+ 28 | PASS | init: product not offered -> 409
+ 29 | PASS | init: unknown book -> 404
+ 30 | PASS | init: Paystack outage -> 502 with a friendly message
+ 31 | PASS | init: the failed attempt is recorded as failed (not left pending)
+ 32 | PASS | init (owner pays): amount sent to Paystack = book price only (70000 kobo)
+ 33 | PASS | init (owner pays): fee recorded as 0
+ 34 | PASS | verify: no session -> 401
+ 35 | PASS | verify: malformed reference -> 400
+ 36 | PASS | verify: another student's reference -> 404 (no information leak)
+ 37 | PASS | verify: well-formed but unknown reference -> 404
+ 38 | PASS | verify: fake success redirect (never paid) is rejected: Paystack says abandoned -> no access
+ 39 | PASS | verify: a new attempt after an abandoned one gets a new reference
+ 40 | PASS | verify: Paystack amount (500.00) lower than expected (507.63) -> mismatch, no access
+ 41 | PASS | verify: wrong currency -> mismatch
+ 42 | PASS | verify: payment made for a different customer e-mail -> mismatch
+ 43 | PASS | verify: genuine successful payment -> granted
+ 44 | PASS | verify: record is successful/verified/granted with Paystack's fee stored
+ 45 | PASS | verify: READ ONLINE entitlement only
+ 46 | PASS | verify: repeating verification is idempotent (already_processed, still one entitlement)
+ 47 | PASS | verify: no further call to Paystack once the payment is final
+ 48 | PASS | init: download of the same book is charged the DOWNLOAD price (1000 + 15.24)
+ 49 | PASS | verify: download granted; A now holds two independent entitlements
+ 50 | PASS | verify: each purchase has its own record
+ 51 | PASS | verify: Paystack unreachable -> 502, payment stays pending, no access
+ 52 | PASS | verify (owner pays): 700.00 verified and granted
+ 53 | PASS | webhook: signature made with the wrong key -> 401
+ 54 | PASS | webhook: missing signature -> 401
+ 55 | PASS | webhook: garbage signature -> 401
+ 56 | PASS | webhook: body altered after signing -> 401
+ 57 | PASS | webhook: rejected requests granted nothing and stored nothing
+ 58 | PASS | webhook: with no secret configured every request is refused
+ 59 | PASS | webhook: GET -> 405
+ 60 | PASS | webhook: valid signed charge.success -> 200 and access granted after server-side verification
+ 61 | PASS | webhook: it called Paystack verify (did not trust the body)
+ 62 | PASS | webhook: processing result recorded
+ 63 | PASS | webhook: duplicate delivery acknowledged but NOT processed again
+ 64 | PASS | webhook: still exactly one successful purchase for C
+ 65 | PASS | webhook: "success" claim for a payment Paystack reports as unpaid grants nothing
+ 66 | PASS | webhook: amount mismatch at Paystack -> flagged, no access
+ 67 | PASS | webhook: reference unknown to Paystack and to us -> ignored (200)
+ 68 | PASS | webhook: reference known to Paystack but not to our database -> ignored (200), nothing created
+ 69 | PASS | webhook: malformed reference -> ignored
+ 70 | PASS | webhook: Paystack unreachable -> 500 so that Paystack retries, event marked error, no access
+ 71 | PASS | webhook: the retry is processed (attempts = 2) and grants Download only for that purchase
+ 72 | PASS | webhook: refund.processed recorded, purchase refunded, ONLY that product revoked
+ 73 | PASS | webhook: refund row has the original reference and source paystack_webhook
+ 74 | PASS | webhook: duplicate refund event not applied twice
+ 75 | PASS | webhook: unrelated event types are acknowledged and ignored
+ 76 | PASS | webhook: signed but non-JSON body -> 400
+ 77 | PASS | secret key appears nowhere in the database (purchases, events, audit)
+ 78 | PASS | stored webhook payloads hold no card or bank details
+ 79 | PASS | final: every access row of every student has a matching successful/refunded purchase (no entitlement without payment)
+passed 79 / failed 0 / total 79

@@ -6,8 +6,7 @@
   var NP = window.NP;
   NP.BOOK_STATUS = { draft: 'Unpublished (draft)', published: 'Published' };
   NP.ACCESS_TYPE = { read_online: 'Read Online', download: 'Download' };
-  NP.PAY_STATUS = { pending: 'Pending', paid: 'Paid', failed: 'Failed', refunded: 'Refunded' };
-  NP.money = function (n) { var c = (window.NP_CONFIG && window.NP_CONFIG.currency) || '₦'; return c + Number(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
+    NP.money = function (n) { var c = (window.NP_CONFIG && window.NP_CONFIG.currency) || '₦'; return c + Number(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
   NP.bookDept = function (b) { return b.applies_to_all ? 'All departments' : (b.departments && b.departments.name) || ''; };
   NP.bookCoverUrl = function (path) {
     var sb = NP.client(); if (!sb || !path || !/^[A-Za-z0-9_\/-]+\.(jpg|jpeg|png|webp)$/.test(path)) return '';
@@ -37,7 +36,7 @@
     var label = NP.ACCESS_TYPE[type];
     if (!(type === 'read_online' ? b.read_enabled : b.download_enabled)) return { ok: false, text: label + ' is not available for this book.' };
     if (NP.canUse(b, access, type)) return { ok: true, text: NP.isFree(b, type) ? label + ' is free.' : 'You have ' + label + ' access.' };
-    return { ok: false, text: label + ' costs ' + NP.money(type === 'read_online' ? b.read_price : b.download_price) + '. Online payment is not available yet, so this access cannot be bought for now. It will be switched on in the Payments phase.' };
+    return { ok: false, buy: true, text: label + ' costs ' + NP.money(type === 'read_online' ? b.read_price : b.download_price) + '. Payment is made securely through Paystack.' };
   };
   NP.bookError = function (err) {
     var m = ((err && err.message) || '').toLowerCase(), c = (err && err.code) || '';

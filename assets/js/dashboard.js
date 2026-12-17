@@ -36,6 +36,15 @@
       t('db-available', b.count); t('db-access', a.count);
     } catch (e) { note.textContent = 'Book information could not be loaded.'; note.hidden = false; }
   }
+  /* Latest payments (own rows only; the database returns nothing else). */
+  async function paymentSummary(sb) {
+    var note = $('#dp-note');
+    try {
+      var r = await sb.rpc('my_payments');
+      if (r.error) { note.textContent = 'Payment history is not available yet.'; note.hidden = false; return; }
+      var rows = (r.data || []).slice(0, 3); $('#dp-empty').hidden = rows.length > 0; $('#dp-table').hidden = rows.length === 0; NP.renderPayments($('#dp-body'), rows, false);
+    } catch (e) { note.textContent = 'Payment history could not be loaded.'; note.hidden = false; }
+  }
   async function courseSummary(sb) {
     var note = $('#dc-note');
     try {
@@ -72,7 +81,7 @@
         msg.textContent = 'No student profile was found for this account. Please contact the academy.'; return;
       }
       if (q.data.account_status !== 'active') { await sb.auth.signOut(); NP.flash('This account has been deactivated. Please contact the academy.', 'error'); location.replace('login.html'); return; }
-      render(q.data); msg.hidden = true; box.hidden = false; courseSummary(sb); bookSummary(sb);
+      render(q.data); msg.hidden = true; box.hidden = false; courseSummary(sb); bookSummary(sb); paymentSummary(sb);
       sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') location.replace('login.html?loggedout=1'); });
     } catch (e) { msg.textContent = 'Something went wrong while loading your dashboard. Please refresh the page.'; }
   });

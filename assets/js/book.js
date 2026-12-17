@@ -28,6 +28,7 @@
         if (type === 'read_online') { btn = el('a', 'Read online', 'btn btn-green'); btn.href = 'reader.html?id=' + encodeURIComponent(b.id); }
         else { btn = el('button', 'Download PDF', 'btn btn-navy'); btn.type = 'button'; btn.addEventListener('click', function () { download(sb, b, btn); }); }
         if (st.ok || g.admin) card.appendChild(btn);
+        else if (st.buy && b.status === 'published') { var buy = el('a', 'Buy ' + NP.ACCESS_TYPE[type] + ' – ' + NP.money(type === 'read_online' ? b.read_price : b.download_price), 'btn btn-green'); buy.href = 'checkout.html?id=' + encodeURIComponent(b.id) + '&type=' + type; card.appendChild(buy); }
         box.appendChild(card);
       });
     } catch (e) { m.textContent = 'Something went wrong while loading the page. Please refresh.'; }

@@ -51,7 +51,7 @@
   function showFlash() {
     try { var f = sessionStorage.getItem('np_flash'); if (f) { sessionStorage.removeItem('np_flash'); f = JSON.parse(f); setStatus(null, f.msg, f.kind); } } catch (e) { }
   }
-  var NEXT_ALLOWED = ['dashboard.html', 'books.html', 'my-books.html', 'my-courses.html'];
+  var NEXT_ALLOWED = ['dashboard.html', 'books.html', 'my-books.html', 'my-courses.html', 'my-payments.html'];
   function safeNext() { var n = params.get('next'); return NEXT_ALLOWED.indexOf(n) > -1 ? n : null; }
 
   NP.friendly = function (err) {

@@ -60,3 +60,6 @@ Real Supabase for Phase 3 (migrations, storage, RLS), real emails, real phones (
 
 ## D. Not tested
 Real Supabase for Phase 4 (migrations, storage, RLS, signed links), real PDF.js rendering, large-file uploads on a real network, real phones, payments (not built).
+
+## Payments phase (Phase 5)
+Local PostgreSQL suite 168/168; Edge Function handlers vs local PostgreSQL + FAKE Paystack 79/79; mock-frontend 79/79 (Phase 2-4 mock suites 64/86/126, all passing). Real Supabase, Paystack Test Mode and Live Mode: NOT performed. Details: `PHASE5_REPORT.md`.

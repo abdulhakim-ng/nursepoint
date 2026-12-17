@@ -31,7 +31,7 @@
       var body = $('#ph-body'); body.textContent = ''; $('#ph-empty').hidden = (pr.data || []).length > 0; $('#ph-table').hidden = (pr.data || []).length === 0;
       (pr.data || []).forEach(function (p) {
         var tr = el('tr'); cell(tr, 'Date', NP.fmtDate(p.purchased_at)); cell(tr, 'Book', p.books ? p.books.title : '—'); cell(tr, 'Type', NP.ACCESS_TYPE[p.purchase_type]);
-        cell(tr, 'Amount', p.currency + ' ' + Number(p.amount).toLocaleString()); cell(tr, 'Payment', NP.PAY_STATUS[p.payment_status]); cell(tr, 'Access', p.access_status === 'granted' ? 'Granted' : (p.access_status === 'revoked' ? 'Revoked' : 'Pending'));
+        cell(tr, 'Amount', p.currency + ' ' + Number(p.amount).toLocaleString()); cell(tr, 'Payment', NP.PAY_STATUS[p.payment_status] || p.payment_status); cell(tr, 'Access', p.access_status === 'granted' ? 'Granted' : (p.access_status === 'revoked' ? 'Revoked' : 'Pending'));
         cell(tr, 'Reference', p.transaction_reference || '—'); body.appendChild(tr);
       });
     } catch (e) { m.textContent = 'Something went wrong while loading the page. Please refresh.'; }

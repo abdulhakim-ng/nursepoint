@@ -78,7 +78,7 @@
   /* ---------- Phase 3 emulation of courses / enrollments (mirrors migrations 0006-0008; still NOT Supabase) ---------- */
   var COURSE_LEVELS = ['all', 'year-1', 'year-2', 'year-3', 'year-4', 'other'], COURSE_STATUS = ['draft', 'published', 'archived'];
   var COURSE_WRITE = ['code', 'title', 'description', 'department_id', 'applies_to_all', 'level', 'duration_weeks', 'cover_image_path', 'learning_objectives', 'status', 'enrollment_enabled', 'requires_approval'];
-  function ensure(d) { d.courses = d.courses || []; d.enrollments = d.enrollments || []; d.storage = d.storage || []; d.books = d.books || []; d.book_access = d.book_access || []; d.book_purchases = d.book_purchases || []; d.reading_history = d.reading_history || []; return d; }
+  function ensure(d) { d.payment_settings = d.payment_settings || [{ id: true, fee_mode: 'customer', fee_percent: 0.015, fee_flat: 100, fee_flat_waived_below: 2500, fee_cap: 2000, currency: 'NGN', payments_enabled: false, live_mode_approved: false }]; d.refunds = d.refunds || []; d.pay_audit = d.pay_audit || []; d.pay_events = d.pay_events || []; d.fn_calls = d.fn_calls || []; d.paystack_outcome = d.paystack_outcome || {}; d.courses = d.courses || []; d.enrollments = d.enrollments || []; d.storage = d.storage || []; d.books = d.books || []; d.book_access = d.book_access || []; d.book_purchases = d.book_purchases || []; d.reading_history = d.reading_history || []; return d; }
   function myProfile(d, me) { return d.profiles.filter(function (p) { return p.id === me; })[0]; }
   function activeStudent(d, me) { var p = me && myProfile(d, me); return !!p && p.account_status === 'active'; }
   function visibleCourse(d, c, me, adm) {
@@ -235,6 +235,7 @@
       if (this.op !== 'select') return denied;
       rows = d.enrollments.filter(function (e) { return adm || e.student_id === me; });
     }
+    else if (t === 'payment_settings' || t === 'refunds') { if (this.op !== 'select') return denied; rows = adm ? d[t].slice() : []; }
     else return denied;
     if (!written) {
       this.f.forEach(function (x) { rows = rows.filter(function (r) { return r[x[0]] === x[1]; }); });
@@ -280,8 +281,121 @@
     return out;
   };
 
+
+  /* ---- Payments phase (SIMULATION of the Paystack Edge Functions and payment RPCs; NOT Supabase, NOT Paystack) ---- */
+  function calcFee(price, s) {
+    function ceil2(x) { return Math.ceil(Number((x * 100).toFixed(6))) / 100; }
+    var t = ceil2(price / (1 - s.fee_percent)) + 0.01;
+    if (!(s.fee_flat_waived_below > 0 && t < s.fee_flat_waived_below)) t = ceil2((price + s.fee_flat) / (1 - s.fee_percent)) + 0.01;
+    var f = t - price; if (f > s.fee_cap) f = s.fee_cap; return Math.round(f * 100) / 100;
+  }
+  function quoteFor(d, me, bookId, type) {
+    if (['read_online', 'download'].indexOf(type) < 0) return { e: ['22023', 'invalid_type'] };
+    var pr = myProfile(d, me); if (!pr || pr.account_status !== 'active') return { e: ['42501', 'student_not_active'] };
+    var b = d.books.filter(function (x) { return x.id === bookId && x.status === 'published' && (x.applies_to_all || x.department_id === pr.department_id); })[0];
+    if (!b) return { e: ['P0002', 'book_not_available'] };
+    var on = type === 'read_online' ? b.read_enabled : b.download_enabled, price = Number(type === 'read_online' ? b.read_price : b.download_price);
+    if (!on) return { e: ['55000', 'product_not_offered'] }; if (price <= 0) return { e: ['22023', 'free_product'] };
+    if (entitled(d, me, bookId, type)) return { e: ['23505', 'already_owned'] };
+    var s = d.payment_settings[0], fee = s.fee_mode === 'customer' ? calcFee(price, s) : 0;
+    return { q: { book_id: b.id, title: b.title, purchase_type: type, price: price, fee: fee, total: Math.round((price + fee) * 100) / 100, currency: s.currency, fee_mode: s.fee_mode, payments_enabled: s.payments_enabled, student_name: pr.full_name, student_email: pr.email } };
+  }
+  function payView(d, p) { var b = d.books.filter(function (x) { return x.id === p.book_id; })[0]; return { purchase_id: p.id, reference: p.transaction_reference, payment_status: p.payment_status, verification_status: p.verification_status, purchase_type: p.purchase_type, book_id: p.book_id, title: b ? b.title : '', amount: p.amount, currency: p.currency, access_status: p.access_status }; }
+  function httpErr(status, body) { return { data: null, error: { message: 'Edge Function returned a non-2xx status code', context: { status: status, json: async function () { return body; } } } }; }
+  var FN_ERR = { payments_disabled: [503, 'Online payments are not open yet.'], student_not_active: [403, 'Your account is not active.'], book_not_available: [404, 'This book is not available to you.'], product_not_offered: [409, 'This option is not offered for this book.'], free_product: [409, 'This option is free. No payment is needed.'], already_owned: [409, 'You already have this access.'], invalid_type: [400, 'Invalid purchase type.'] };
+  async function invoke(name, opts) {
+    var d = ensure(db()), me = uid(), b = (opts && opts.body) || {}; d.fn_calls.push({ name: name, body: b }); save(d);
+    if (!me) return httpErr(401, { ok: false, error: 'not_authenticated', message: 'Please log in again.' });
+    if (name === 'paystack-initialize') {
+      var UU = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!UU.test(b.book_id || '') || ['read_online', 'download'].indexOf(b.purchase_type) < 0) return httpErr(400, { ok: false, error: 'invalid_request', message: 'Invalid request.' });
+      if (!d.payment_settings[0].payments_enabled) return httpErr(503, { ok: false, message: FN_ERR.payments_disabled[1] });
+      var qq = quoteFor(d, me, b.book_id, b.purchase_type); if (qq.e) { var m = FN_ERR[qq.e[1]] || [500, 'Something went wrong.']; return httpErr(m[0], { ok: false, error: 'not_allowed', message: m[1] }); }
+      if (d.fn_fail_init) return httpErr(502, { ok: false, error: 'gateway_error', message: 'We could not start the payment. Please try again.' });
+      var ex = d.book_purchases.filter(function (x) { return x.student_id === me && x.book_id === b.book_id && x.purchase_type === b.purchase_type && x.payment_status === 'pending'; })[0];
+      if (!ex) { d.n++; var ref = 'NPA-' + ('MOCK' + d.n + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789').slice(0, 28).padEnd(28, 'X'); ref = ref.slice(0, 32).padEnd(32, '0');
+        ex = { id: 'bp' + d.n, student_id: me, book_id: b.book_id, purchase_type: b.purchase_type, amount: qq.q.total, price_amount: qq.q.price, fee_amount: qq.q.fee, fee_mode: qq.q.fee_mode, currency: 'NGN', payment_status: 'pending', verification_status: 'unverified', access_status: 'pending', transaction_reference: ref, created_at: new Date().toISOString(), purchased_at: new Date().toISOString(), paid_at: null, refunded_amount: 0 };
+        d.book_purchases.push(ex); }
+      save(d); return { data: { ok: true, reference: ex.transaction_reference, authorization_url: 'https://checkout.paystack.com/mock_' + ex.transaction_reference }, error: null };
+    }
+    if (name === 'paystack-verify') {
+      if (!/^NPA-[A-Z0-9]{32}$/.test(b.reference || '')) return httpErr(400, { ok: false, error: 'invalid_reference', message: 'Invalid payment reference.' });
+      var p = d.book_purchases.filter(function (x) { return x.transaction_reference === b.reference && x.student_id === me; })[0]; if (!p) return httpErr(404, { ok: false, error: 'not_found', message: 'Payment not found.' });
+      if (d.fn_verify_down) return httpErr(502, { ok: false, error: 'gateway_error', message: 'We could not reach Paystack. Please check again in a moment.' });
+      if (p.payment_status === 'successful' || p.payment_status === 'refunded') return { data: { ok: true, result: 'already_processed', payment: payView(d, p) }, error: null };
+      var out = d.paystack_outcome[p.transaction_reference] || 'abandoned', result = 'pending';
+      if (out === 'success') {
+        p.payment_status = 'successful'; p.verification_status = 'verified'; p.access_status = 'granted'; p.paid_at = new Date().toISOString(); result = 'granted';
+        var ac = d.book_access.filter(function (x) { return x.student_id === me && x.book_id === p.book_id && x.access_type === p.purchase_type; })[0];
+        if (!ac) { ac = { id: 'a' + (++d.n), student_id: me, book_id: p.book_id, access_type: p.purchase_type }; d.book_access.push(ac); }
+        Object.assign(ac, { status: 'active', source: 'purchase', purchase_id: p.id, granted_at: new Date().toISOString(), expires_at: null });
+      } else if (out === 'mismatch') { p.verification_status = 'mismatch'; result = 'mismatch'; }
+      else if (out === 'failed') { p.payment_status = 'failed'; result = 'failed'; }
+      else if (out === 'abandoned') { p.payment_status = 'abandoned'; result = 'abandoned'; }
+      save(d); return { data: { ok: true, result: result, payment: payView(d, p) }, error: null };
+    }
+    return httpErr(404, { ok: false });
+  }
+  function myPaymentsRows(d, me) {
+    return d.book_purchases.filter(function (p) { return p.student_id === me; }).map(function (p) { var b = d.books.filter(function (x) { return x.id === p.book_id; })[0] || {}; return { id: p.id, reference: p.transaction_reference, book_id: p.book_id, title: b.title, purchase_type: p.purchase_type, price: p.price_amount, fee: p.fee_amount, amount: p.amount, currency: p.currency, payment_status: p.payment_status, access_status: p.access_status, created_at: p.created_at, paid_at: p.paid_at, refunded_amount: p.refunded_amount || 0 }; }).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
+  }
+  function adminPayRow(d, p) { var st = d.profiles.filter(function (x) { return x.id === p.student_id; })[0] || {}, b = d.books.filter(function (x) { return x.id === p.book_id; })[0] || {}; return { id: p.id, reference: p.transaction_reference, student_name: st.full_name, student_email: st.email, book_id: p.book_id, title: b.title, purchase_type: p.purchase_type, price: p.price_amount, fee: p.fee_amount, amount: p.amount, currency: p.currency, fee_mode: p.fee_mode, gateway_fee_actual: p.gateway_fee_actual == null ? null : p.gateway_fee_actual, channel: p.gateway_channel || null, payment_status: p.payment_status, verification_status: p.verification_status, access_status: p.access_status, created_at: p.created_at, paid_at: p.paid_at, refunded_amount: p.refunded_amount || 0 }; }
+  function payRpc(d, me, name, args, adm) {
+    var ok = function (x) { return { data: x, error: null }; }, bad = function (c, m, st) { return { data: null, error: err(c, m, st || 400) }; };
+    if (name === 'quote_book_payment') { if (!me) return bad('42501', 'not_authenticated', 403); var r = quoteFor(d, me, args.p_book_id, args.p_type); return r.e ? bad(r.e[0], r.e[1]) : ok(r.q); }
+    if (name === 'my_payments') { if (!me) return bad('42501', 'not_authenticated', 403); return ok(myPaymentsRows(d, me)); }
+    if (name.indexOf('admin_') === 0 && !adm) return bad('42501', 'not_authorized', 403);
+    if (name === 'admin_payment_stats') {
+      var P = d.book_purchases, n = function (st) { return P.filter(function (x) { return x.payment_status === st; }).length; }, fin = P.filter(function (x) { return (x.payment_status === 'successful' || x.payment_status === 'refunded') && x.verification_status === 'verified'; });
+      var sum = function (a, k) { return a.reduce(function (t, x) { return t + Number(x[k] || 0); }, 0); };
+      return ok({ successful: fin.filter(function (x) { return x.payment_status === 'successful'; }).length, pending: n('pending'), failed: n('failed'), abandoned: n('abandoned'), refunded: n('refunded'), mismatch: P.filter(function (x) { return x.verification_status === 'mismatch'; }).length,
+        collected_total: sum(fin, 'amount'), book_revenue: sum(fin, 'price_amount'), fees_charged_to_students: sum(fin, 'fee_amount'), paystack_fees_reported: sum(fin, 'gateway_fee_actual'),
+        refunded_total: d.refunds.filter(function (x) { return x.status === 'completed'; }).reduce(function (t, x) { return t + Number(x.amount); }, 0), refund_requests_open: d.refunds.filter(function (x) { return x.status === 'requested' || x.status === 'processing'; }).length, currency: 'NGN' });
+    }
+    if (name === 'admin_payments_search') {
+      var term = String(args.p_search || '').trim().toLowerCase(), rows = d.book_purchases.map(function (p) { return adminPayRow(d, p); }).filter(function (r2) {
+        if (term && [r2.student_name, r2.student_email, r2.reference].join('|').toLowerCase().indexOf(term) < 0) return false;
+        if (args.p_status && r2.payment_status !== args.p_status) return false;
+        if (args.p_from && r2.created_at.slice(0, 10) < args.p_from) return false; if (args.p_to && r2.created_at.slice(0, 10) > args.p_to) return false; return true; }).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
+      var lim = Math.min(Math.max(args.p_limit || 25, 1), 100), off = Math.max(args.p_offset || 0, 0); return ok({ total: rows.length, rows: rows.slice(off, off + lim) });
+    }
+    if (name === 'admin_payment_detail') {
+      var pp = d.book_purchases.filter(function (x) { return x.id === args.p_purchase_id; })[0]; if (!pp) return bad('P0002', 'not_found', 404);
+      return ok({ audit: d.pay_audit.filter(function (a) { return a.purchase_id === pp.id; }), events: d.pay_events.filter(function (e) { return e.reference === pp.transaction_reference; }), refunds: d.refunds.filter(function (r3) { return r3.purchase_id === pp.id; }) });
+    }
+    if (name === 'admin_update_payment_settings') {
+      if (['customer', 'owner'].indexOf(args.p_fee_mode) < 0 || !(args.p_fee_percent >= 0 && args.p_fee_percent < 0.2) || !(args.p_fee_flat >= 0) || !(args.p_waived_below >= 0) || !(args.p_fee_cap > 0)) return bad('23514', 'check constraint');
+      Object.assign(d.payment_settings[0], { fee_mode: args.p_fee_mode, fee_percent: args.p_fee_percent, fee_flat: args.p_fee_flat, fee_flat_waived_below: args.p_waived_below, fee_cap: args.p_fee_cap, payments_enabled: !!args.p_payments_enabled, live_mode_approved: !!args.p_live_mode_approved });
+      d.pay_audit.push({ at: new Date().toISOString(), role: 'admin', action: 'settings_updated', purchase_id: null, details: {} }); return ok(Object.assign({}, d.payment_settings[0]));
+    }
+    if (name === 'admin_request_refund') {
+      var p2 = d.book_purchases.filter(function (x) { return x.id === args.p_purchase_id; })[0]; if (!p2) return bad('P0002', 'not_found', 404);
+      if (p2.payment_status !== 'successful' || p2.verification_status !== 'verified') return bad('55000', 'not_refundable', 409);
+      if (!(args.p_amount > 0)) return bad('22023', 'invalid_amount');
+      var used = d.refunds.filter(function (x) { return x.purchase_id === p2.id && ['requested', 'processing', 'completed'].indexOf(x.status) > -1; }).reduce(function (t, x) { return t + Number(x.amount); }, 0);
+      if (used + args.p_amount > p2.amount) return bad('22023', 'refund_exceeds_payment');
+      var rf = { id: 'rf' + (++d.n), purchase_id: p2.id, transaction_reference: p2.transaction_reference, amount: args.p_amount, reason: args.p_reason || null, status: 'requested', gateway_refund_ref: null, source: 'admin', created_at: new Date().toISOString() };
+      d.refunds.push(rf); d.pay_audit.push({ at: rf.created_at, role: 'admin', action: 'refund_requested', purchase_id: p2.id, details: {} }); return ok(Object.assign({}, rf));
+    }
+    if (name === 'admin_update_refund') {
+      var r4 = d.refunds.filter(function (x) { return x.id === args.p_refund_id; })[0]; if (!r4) return bad('P0002', 'not_found', 404);
+      if (['processing', 'completed', 'failed', 'rejected'].indexOf(args.p_status) < 0) return bad('22023', 'invalid_status');
+      if (['completed', 'failed', 'rejected'].indexOf(r4.status) > -1) return bad('55000', 'refund_closed', 409);
+      if (args.p_status === 'completed' && String(args.p_gateway_refund_ref || '').trim().length < 3) return bad('22023', 'gateway_reference_required');
+      r4.status = args.p_status; r4.gateway_refund_ref = args.p_gateway_refund_ref || null; var p3 = d.book_purchases.filter(function (x) { return x.id === r4.purchase_id; })[0];
+      d.pay_audit.push({ at: new Date().toISOString(), role: 'admin', action: 'refund_' + args.p_status, purchase_id: p3.id, details: {} });
+      if (args.p_status === 'completed') {
+        var tot = d.refunds.filter(function (x) { return x.purchase_id === p3.id && x.status === 'completed'; }).reduce(function (t, x) { return t + Number(x.amount); }, 0); p3.refunded_amount = Math.min(tot, p3.amount);
+        if (tot >= p3.price_amount) { p3.payment_status = 'refunded'; p3.access_status = 'revoked'; d.book_access.forEach(function (a) { if (a.purchase_id === p3.id && a.source === 'purchase') a.status = 'revoked'; }); }
+      }
+      return ok(Object.assign({}, r4));
+    }
+    return null;
+  }
+
   var client = {
     auth: auth,
+    functions: { invoke: invoke },
     from: function (t) { return new Q(t); },
     storage: { from: function (bucket) {
       var K = function (p) { return bucket === 'course-covers' ? p : bucket + ':' + p; };
@@ -377,8 +491,9 @@
         if (!isAdmin(d)) return er('42501', 'not_authorized', 403);
         var bc = function (f) { return d.books.filter(f).length; };
         return { data: { total: d.books.length, published: bc(function (x) { return x.status === 'published'; }), unpublished: bc(function (x) { return x.status === 'draft'; }), featured: bc(function (x) { return x.featured; }), all_departments: bc(function (x) { return x.applies_to_all; }),
-          by_department: d.depts.map(function (dp) { return { name: dp.name, slug: dp.slug, books: bc(function (x) { return x.department_id === dp.id; }) }; }), paid_purchases: d.book_purchases.filter(function (p) { return p.payment_status === 'paid'; }).length }, error: null };
+          by_department: d.depts.map(function (dp) { return { name: dp.name, slug: dp.slug, books: bc(function (x) { return x.department_id === dp.id; }) }; }), paid_purchases: d.book_purchases.filter(function (p) { return p.payment_status === 'successful' && p.verification_status === 'verified'; }).length }, error: null };
       }
+      var pr2 = payRpc(d, me, name, args, isAdmin(d)); if (pr2) { if (!pr2.error) save(d); return pr2; }
       return { data: null, error: err('404', 'unknown function') };
     }
   };

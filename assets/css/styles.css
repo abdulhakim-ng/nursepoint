@@ -435,3 +435,34 @@ textarea{width:100%;min-height:110px;font:inherit;padding:.6em .8em;border:1px s
 .reader-canvas canvas{display:inline-block;max-width:none;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.2)}
 .books-grid .book-card .book-actions{margin-top:auto}
 .reader-tools #rd-zoom-label{min-width:2.4rem;text-align:center}
+
+/* ===== Payments phase: checkout, payment result, My Payments, admin payments ===== */
+.pay-summary{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;max-width:560px}
+.pay-summary h3{margin:0 0 10px;color:var(--navy);font-size:1.05rem}
+.pay-lines{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.pay-lines li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:.95rem;border-bottom:1px dashed var(--line);padding-bottom:8px}
+.pay-lines li span:first-child{color:var(--muted)}
+.pay-lines li strong{text-align:right;overflow-wrap:anywhere}
+.pay-lines li.total{border-bottom:0;border-top:2px solid var(--navy);padding-top:10px;margin-top:4px;font-size:1.1rem}
+.pay-lines li.total span:first-child{color:var(--navy);font-weight:700}
+.pay-lines li.total strong{color:var(--navy);font-size:1.3rem}
+.pay-btn{width:100%;min-height:52px;font-size:1.05rem;margin-top:14px}
+.pay-note{font-size:.8rem;color:var(--muted);margin:10px 0 0}
+.pay-result{max-width:560px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px;text-align:center}
+.pay-result .badge-big{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;margin:0 auto 10px;font-size:1.8rem;font-weight:800;color:#fff;background:var(--navy)}
+.pay-result.ok .badge-big{background:var(--green)}.pay-result.bad .badge-big{background:#c4262e}.pay-result.wait .badge-big{background:var(--gold);color:var(--navy)}
+.pay-result h2{margin:0 0 6px;color:var(--navy);font-size:1.3rem}
+.pay-result .pay-lines{text-align:left;margin:14px 0}
+.pay-result .row-actions{justify-content:center}
+.status-pill.successful{background:#e4f3ea;color:#0b5d2e}.status-pill.failed{background:#fde8e8;color:#8c1a22}
+.status-pill.abandoned{background:#eef0f4;color:#52607a}.status-pill.refunded{background:#fff3cd;color:#7a5a00}.status-pill.mismatch{background:#fde8e8;color:#8c1a22}
+.toolbar4{display:grid;gap:10px;margin-bottom:12px}
+@media(min-width:760px){.toolbar4{grid-template-columns:2fr 1fr 1fr 1fr}}
+.pay-detail{background:#f8faff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:12px 0}
+.pay-detail h4{margin:14px 0 6px;color:var(--navy)}
+.pay-detail ul{margin:0;padding-left:18px;font-size:.88rem}
+.settings-grid{display:grid;gap:12px}
+@media(min-width:640px){.settings-grid{grid-template-columns:1fr 1fr}}
+.check-row{display:flex;gap:10px;align-items:flex-start;font-size:.92rem}
+.check-row input{width:22px;height:22px;margin-top:2px;flex:none}
+.test-banner{background:#eaf2ff;border:1px solid #b5cdf3;border-radius:8px;padding:10px 12px;font-size:.85rem;margin-bottom:14px}
