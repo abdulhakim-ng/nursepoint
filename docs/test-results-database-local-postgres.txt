@@ -376,8 +376,8 @@
 ----
 ----
  act_super 
-                                                                                                                   fulfil_book_purchase                                                                                                                    
- (4321751d-fa22-4b48-bfb4-cca290ae5e0b,b0000000-0000-0000-0000-00000000000b,20000000-0000-0000-0000-000000000003,download,700.00,NGN,paid,granted,REF-B-1,"2026-12-16 13:36:00.181932+01","2026-12-16 13:36:00.181932+01","2026-12-16 13:36:00.181932+01")
+                                                                                                                  fulfil_book_purchase                                                                                                                  
+ (01e12d0d-a621-49e7-a446-6a190f6c46cb,b0000000-0000-0000-0000-00000000000b,20000000-0000-0000-0000-000000000003,download,700.00,NGN,paid,granted,REF-B-1,"2026-12-17 14:07:28.23624+01","2026-12-17 14:07:28.23624+01","2026-12-17 14:07:28.23624+01")
  act_as 
 ----
 ----
@@ -519,3 +519,331 @@
 (106 rows)
  passed | failed | total 
     106 |      0 |   106
+################ rls_tests_phase5.sql ################
+ act_super 
+ act_super 
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+ act_anon 
+ act_service 
+ act_as 
+----
+----
+----
+----
+----
+----
+ act_as 
+ act_as 
+----
+----
+----
+ act_service 
+----
+----
+ attach_payment_gateway 
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+ act_as 
+----
+----
+----
+----
+ act_service 
+----
+----
+----
+----
+----
+ mark_payment_init_failed 
+----
+ mark_payment_init_failed 
+----
+ act_as 
+----
+ act_as 
+----
+ act_service 
+----
+----
+----
+----
+ act_as 
+----
+ act_service 
+ act_super 
+ act_as 
+----
+ act_super 
+ act_as 
+----
+----
+----
+----
+ act_as 
+----
+----
+ act_as 
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+                                                                                                                                                                             admin_update_refund                                                                                                                                                                             
+ (0d5f3db9-51cb-4c68-bf98-7145e2e5dfe2,3c3e49f3-d01d-4a27-9228-5ba05a718e66,NPA-E68FF9EA7E2B45C8818AEDC0742156D8,400.00,"Rest of the book price",completed,RFD-1002,"refunded in dashboard",admin,d0000000-0000-0000-0000-0000000000ad,d0000000-0000-0000-0000-0000000000ad,"2026-12-17 14:07:28.786139+01","2026-12-17 14:07:28.787829+01","2026-12-17 14:07:28.787829+01")
+----
+----
+ act_as 
+----
+----
+ act_as 
+----
+----
+ act_service 
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+ finish_payment_event 
+----
+----
+----
+ finish_payment_event 
+----
+----
+----
+ act_as 
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+----
+ act_as 
+----
+----
+----
+----
+  n  | result |                                              name                                              |     detail     
+   1 | PASS   | new payment tables have RLS enabled                                                            | 
+   2 | PASS   | default settings: customer pays, payments closed, live not approved                            | 
+   3 | PASS   | only one settings row can exist                                                                | sqlstate 23514
+   4 | PASS   | old fulfil_book_purchase no longer exists                                                      | 
+   5 | PASS   | authenticated has only SELECT on payment tables and purchases                                  | 
+   6 | PASS   | anon has no privileges on payment tables                                                       | 
+   7 | PASS   | server-only functions are executable by service_role only                                      | 
+   8 | PASS   | student/admin functions are not executable by anon                                             | 
+   9 | PASS   | private helper functions are not executable by authenticated                                   | 
+  10 | PASS   | departments untouched (3)                                                                      | 
+  11 | PASS   | fee 500 -> 7.63 (flat waived below 2,500)                                                      | 
+  12 | PASS   | fee 1000 -> 15.24                                                                              | 
+  13 | PASS   | fee 2450 -> 37.32 (still waived)                                                               | 
+  14 | PASS   | fee 2490 -> 139.46 (waiver no longer applies, flat 100 added)                                  | 
+  15 | PASS   | fee 5000 -> 177.68                                                                             | 
+  16 | PASS   | fee 200000 -> capped at 2,000                                                                  | 
+  17 | PASS   | fee follows the settings passed in (not hardcoded): 2% no flat                                 | 
+  18 | PASS   | fee for price 0 is 0                                                                           | 
+  19 | PASS   | Paystack check: after Paystack takes its fee from (price + fee), the owner still gets >= price | 
+  20 | PASS   | anon cannot read purchases                                                                     | sqlstate 42501
+  21 | PASS   | anon cannot read payment settings                                                              | sqlstate 42501
+  22 | PASS   | anon cannot quote                                                                              | sqlstate 42501
+  23 | PASS   | anon cannot create a payment                                                                   | sqlstate 42501
+  24 | PASS   | anon cannot record a verified payment                                                          | sqlstate 42501
+  25 | PASS   | create_payment_intent refused while payments are disabled                                      | sqlstate 55000
+  26 | PASS   | quote B1 read_online: 500 + 7.63 = 507.63                                                      | 
+  27 | PASS   | quote B1 download: 1000 + 15.24                                                                | 
+  28 | PASS   | read and download prices are separate (500 vs 1000)                                            | 
+  29 | PASS   | quote returns the student identity from the session (not from input)                           | 
+  30 | PASS   | fully free product cannot be bought                                                            | sqlstate 22023
+  31 | PASS   | free read of book 2 cannot be bought                                                           | sqlstate 22023
+  32 | PASS   | product not offered (book 5 has no download)                                                   | sqlstate 55000
+  33 | PASS   | draft book cannot be bought                                                                    | sqlstate P0002
+  34 | PASS   | other department book cannot be bought                                                         | sqlstate P0002
+  35 | PASS   | unknown book id rejected                                                                       | sqlstate P0002
+  36 | PASS   | invalid purchase type rejected                                                                 | sqlstate 22023
+  37 | PASS   | all-departments book download is quotable: 700 + 10.67                                         | 
+  38 | PASS   | student cannot create a payment through the server function                                    | sqlstate 42501
+  39 | PASS   | student cannot insert a purchase                                                               | sqlstate 42501
+  40 | PASS   | student cannot grant themselves access                                                         | sqlstate 42501
+  41 | PASS   | student cannot record a verified payment                                                       | sqlstate 42501
+  42 | PASS   | student cannot change settings                                                                 | sqlstate 42501
+  43 | PASS   | student sees 0 payment settings rows (RLS)                                                     | 
+  44 | PASS   | student cannot use admin payment list                                                          | sqlstate 42501
+  45 | PASS   | student cannot use admin payment stats                                                         | sqlstate 42501
+  46 | PASS   | student cannot request a refund                                                                | sqlstate 42501
+  47 | PASS   | deactivated student cannot quote                                                               | sqlstate 42501
+  48 | PASS   | admin can read settings                                                                        | 
+  49 | PASS   | invalid fee mode rejected                                                                      | sqlstate 23514
+  50 | PASS   | absurd fee percent rejected                                                                    | sqlstate 23514
+  51 | PASS   | admin enables payments (customer pays)                                                         | 
+  52 | PASS   | settings change is in the audit log                                                            | 
+  53 | PASS   | pending record created with price/fee/total from the database                                  | 
+  54 | PASS   | reference is long (>= 30 chars)                                                                | 
+  55 | PASS   | second initialize re-uses the same pending payment (no duplicate)                              | 
+  56 | PASS   | only one pending row for that student/book/type                                                | 
+  57 | PASS   | invalid book id rejected by server function                                                    | sqlstate P0002
+  58 | PASS   | server function re-checks department (B cannot buy GN book)                                    | sqlstate P0002
+  59 | PASS   | server function re-checks free product                                                         | sqlstate 22023
+  60 | PASS   | unknown student id rejected                                                                    | sqlstate 42501
+  61 | PASS   | deactivated student rejected                                                                   | sqlstate 42501
+  62 | PASS   | direct duplicate pending row blocked by the database                                           | sqlstate 23505
+  63 | PASS   | a LIVE Paystack key is refused until the owner approves live mode                              | sqlstate 55000
+  64 | PASS   | payment_for_student returns own payment                                                        | 
+  65 | PASS   | payment_for_student refuses another student's reference                                        | sqlstate P0002
+  66 | PASS   | NO access exists before verified payment                                                       | 
+  67 | PASS   | unknown reference rejected                                                                     | sqlstate P0002
+  68 | PASS   | wrong amount (50000 kobo) -> mismatch                                                          | 
+  69 | PASS   | wrong currency -> mismatch                                                                     | 
+  70 | PASS   | wrong customer email -> mismatch                                                               | 
+  71 | PASS   | after 3 mismatches: still pending, flagged mismatch, NO access                                 | 
+  72 | PASS   | gateway status "ongoing" does not grant access                                                 | 
+  73 | PASS   | correct verified payment -> granted                                                            | 
+  74 | PASS   | purchase is successful + verified + granted, Paystack fee recorded (7.63)                      | 
+  75 | PASS   | READ ONLINE entitlement only (no download row)                                                 | 
+  76 | PASS   | duplicate confirmation (webhook after verify) is idempotent                                    | 
+  77 | PASS   | still exactly one successful purchase and one access row                                       | 
+  78 | PASS   | a late "failed" report cannot undo a successful payment                                        | 
+  79 | PASS   | A can read book 1 now                                                                          | 
+  80 | PASS   | A can NOT download book 1 (read purchase does not grant download)                              | 
+  81 | PASS   | PDF file paths: read.pdf allowed, download.pdf blocked                                         | 
+  82 | PASS   | A cannot buy Read Online twice                                                                 | sqlstate 23505
+  83 | PASS   | A can still quote the Download product                                                         | 
+  84 | PASS   | download total = 1015.24 on a price of 1000                                                    | 
+  85 | PASS   | gateway "failed" -> payment failed, no access                                                  | 
+  86 | PASS   | a new attempt gets a NEW reference                                                             | 
+  87 | PASS   | download verified -> granted                                                                   | 
+  88 | PASS   | A now has two INDEPENDENT entitlements (read + download) from two purchases                    | 
+  89 | PASS   | Paystack initialisation failure recorded as failed                                             | 
+  90 | PASS   | mark_payment_init_failed never touches a successful payment                                    | 
+  91 | PASS   | admin switches to owner-pays                                                                   | 
+  92 | PASS   | owner-pays quote: total = price, fee 0                                                         | 
+  93 | PASS   | owner-pays: charged amount = price only                                                        | 
+  94 | PASS   | B read verified (70000 kobo)                                                                   | 
+  95 | PASS   | gateway abandoned -> abandoned, no access                                                      | 
+  96 | PASS   | late successful payment after abandoned still verifies (Paystack is the source of truth)       | 
+  97 | PASS   | admin switches back to customer-pays                                                           | 
+  98 | PASS   | stale pending payment shows as abandoned in My Payments                                        | 
+  99 | PASS   | amount cannot be changed after creation                                                        | sqlstate 55000
+ 100 | PASS   | a successful payment cannot go back to pending                                                 | sqlstate 55000
+ 101 | PASS   | database refuses "successful" without verification                                             | sqlstate 23514
+ 102 | PASS   | total must equal price + fee                                                                   | sqlstate 23514
+ 103 | PASS   | A sees only own purchases (4 rows)                                                             | 
+ 104 | PASS   | A my_payments lists only own rows                                                              | 
+ 105 | PASS   | my_payments exposes status, amounts, reference, access status                                  | 
+ 106 | PASS   | A cannot see refunds, events or audit log                                                      | 
+ 107 | PASS   | B sees only own purchases                                                                      | 
+ 108 | PASS   | B my_payments does not leak A references                                                       | 
+ 109 | PASS   | admin search: all payments (7)                                                                 | 
+ 110 | PASS   | admin search by student name                                                                   | 
+ 111 | PASS   | admin search by reference                                                                      | 
+ 112 | PASS   | admin filter by status successful (4)                                                          | 
+ 113 | PASS   | admin filter by status failed (2)                                                              | 
+ 114 | PASS   | admin filter by date: future range -> 0                                                        | 
+ 115 | PASS   | admin filter by date: range around today -> all 7                                              | 
+ 116 | PASS   | search treats % as a literal, not a wildcard                                                   | 
+ 117 | PASS   | admin rows show product, type, amounts, verification                                           | 
+ 118 | PASS   | admin payment detail has audit trail + events + refunds                                        | 
+ 119 | PASS   | admin has no way to mark a payment successful (no UPDATE grant, no such function)              | 
+ 120 | PASS   | admin cannot update a purchase directly                                                        | sqlstate 42501
+ 121 | PASS   | refund bigger than payment rejected                                                            | sqlstate 22023
+ 122 | PASS   | refund of non-successful payment rejected                                                      | sqlstate 55000
+ 123 | PASS   | refund amount must be positive                                                                 | sqlstate 22023
+ 124 | PASS   | refund request recorded as requested with original reference                                   | 
+ 125 | PASS   | requesting a refund does NOT revoke access yet                                                 | 
+ 126 | PASS   | cannot complete a refund without the Paystack refund reference                                 | sqlstate 22023
+ 127 | PASS   | mark processing                                                                                | 
+ 128 | PASS   | mark completed with reference                                                                  | 
+ 129 | PASS   | partial refund (100 < price 500) keeps access and status successful                            | 
+ 130 | PASS   | a completed refund is closed                                                                   | sqlstate 55000
+ 131 | PASS   | total refunds cannot exceed the payment (100 + 408 > 507.63)                                   | sqlstate 22023
+ 132 | PASS   | full book price refunded -> purchase refunded, access revoked                                  | 
+ 133 | PASS   | revocation affects the refunded product only: download access of the other purchase is intact  | 
+ 134 | PASS   | A can no longer read book 1, can still download it                                             | 
+ 135 | PASS   | A sees the refunded status and refunded amount                                                 | 
+ 136 | PASS   | refund history in payment detail (2 refunds)                                                   | 
+ 137 | PASS   | rejecting a request leaves the payment untouched                                               | 
+ 138 | PASS   | refund webhook for unknown reference ignored safely                                            | 
+ 139 | PASS   | refund webhook for non-paid payment refused                                                    | 
+ 140 | PASS   | refund webhook larger than payment refused                                                     | 
+ 141 | PASS   | refund webhook records a refund                                                                | 
+ 142 | PASS   | webhook refund is completed (source paystack_webhook) and access revoked                       | 
+ 143 | PASS   | B download purchase unaffected by B read refund                                                | 
+ 144 | PASS   | refund webhook "failed" is accepted                                                            | 
+ 145 | PASS   | ...and marks the open refund request failed                                                    | 
+ 146 | PASS   | first claim of an event processes it                                                           | 
+ 147 | PASS   | duplicate delivery of the same event is NOT processed again                                    | 
+ 148 | PASS   | after processing, duplicates are still refused                                                 | 
+ 149 | PASS   | event processing result recorded                                                               | 
+ 150 | PASS   | claim a second event; it errors                                                                | 
+ 151 | PASS   | an errored event is claimed again on the next delivery                                         | 
+ 152 | PASS   | ...and the attempt counter is 2                                                                | 
+ 153 | PASS   | a recently claimed (still processing) event is not claimed concurrently                        | 
+ 154 | PASS   | admin can read webhook events                                                                  | 
+ 155 | PASS   | stats: counts by status                                                                        | 
+ 156 | PASS   | stats: collected total = verified payments (507.63+1015.24+700+700)                            | 
+ 157 | PASS   | stats: book revenue = prices only (500+1000+700+700)                                           | 
+ 158 | PASS   | stats: fees charged to students (7.63 + 15.24)                                                 | 
+ 159 | PASS   | stats: Paystack fees reported (7.63 + 15.24; unreported excluded)                              | 
+ 160 | PASS   | stats: refunded total from completed refunds (100+400+700)                                     | 
+ 161 | PASS   | stats: no open refund requests                                                                 | 
+ 162 | PASS   | Phase 4 book stats count verified successful purchases (2)                                     | 
+ 163 | PASS   | audit log covers initiated, verified, duplicate, mismatch, failed, refund and settings events  | 
+ 164 | PASS   | audit details contain no card or secret data                                                   | 
+ 165 | PASS   | Phase 4: A still sees published books of own department + ALL DEPARTMENTS                      | 
+ 166 | PASS   | Phase 4: free book still readable without payment                                              | 
+ 167 | PASS   | Phase 4: unpaid paid book still blocked                                                        | 
+ 168 | PASS   | Phase 2: student is not an admin                                                               | 
+(168 rows)
+ passed | failed | total 
+    168 |      0 |   168

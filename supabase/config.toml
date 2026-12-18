@@ -1,0 +1,9 @@
+# Only the settings this project needs. The webhook must be reachable by Paystack without a Supabase JWT.
+[functions.paystack-initialize]
+verify_jwt = true
+
+[functions.paystack-verify]
+verify_jwt = true
+
+[functions.paystack-webhook]
+verify_jwt = false

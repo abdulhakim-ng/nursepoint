@@ -77,7 +77,7 @@ def seed_book(pg, n, title, author='Dr A. Author', dept='d1', allx=False, status
 def grant(pg, n, student, typ, status='active', expires=None):
     dbmut(pg, f"""d.book_access=d.book_access||[];d.book_access.push({{id:'ga'+(++d.n),student_id:{json.dumps(student)},book_id:{json.dumps(bid(n))},access_type:{json.dumps(typ)},status:{json.dumps(status)},source:'admin_grant',granted_at:new Date().toISOString(),expires_at:{json.dumps(expires)}}});""")
 def purchase(pg, n, student, typ, amount, ref):
-    dbmut(pg, f"""d.book_purchases=d.book_purchases||[];d.book_purchases.push({{id:'bp'+(++d.n),student_id:{json.dumps(student)},book_id:{json.dumps(bid(n))},purchase_type:{json.dumps(typ)},amount:{amount},currency:'NGN',payment_status:'paid',access_status:'granted',transaction_reference:{json.dumps(ref)},purchased_at:new Date().toISOString()}});""")
+    dbmut(pg, f"""d.book_purchases=d.book_purchases||[];d.book_purchases.push({{id:'bp'+(++d.n),student_id:{json.dumps(student)},book_id:{json.dumps(bid(n))},purchase_type:{json.dumps(typ)},amount:{amount},currency:'NGN',payment_status:'successful',verification_status:'verified',price_amount:{amount},fee_amount:0,access_status:'granted',transaction_reference:{json.dumps(ref)},purchased_at:new Date().toISOString()}});""")
 def setup(br, w=1024, reader=False):
     c = ctx(br, w, touch=False); pg = c.new_page(); errs = js_errors(pg); pg.on('dialog', lambda d: d.accept())
     if reader: c.route(re.compile(r'https://cdn\.jsdelivr\.net/npm/pdfjs-dist.*'), lambda r: r.fulfill(status=200, content_type='application/javascript', body=PDFJS_STUB))
@@ -238,7 +238,7 @@ with sync_playwright() as p:
     # details
     pg.goto(BASE + 'book.html?id=' + bid(1)); pg.wait_for_selector('#book:not([hidden])'); dt = pg.inner_text('#book')
     chk('details: shows title, author, department, subject, year, ISBN, description and table of contents', all(x in dt for x in ['GN Anatomy', 'Dr Ada Obi', 'General Nursing', 'Anatomy', '2021', '9781234567897', 'About GN Anatomy', 'Chapter 2: Tissues']))
-    chk('details: paid book without access shows prices, a clear message, and NO Read/Download buttons', '₦500' in dt and '₦1,000' in dt and 'cannot be bought for now' in dt and not pg.query_selector('#bk-products a.btn') and not pg.query_selector('#bk-products button'))
+    chk('details: paid book without access shows prices, a clear message, and NO Read/Download buttons (a Buy link is shown instead)', '₦500' in dt and '₦1,000' in dt and 'Paystack' in dt and not pg.query_selector('#bk-products a[href^="reader.html"]') and not pg.query_selector('#bk-products button'))
     pg.goto(BASE + 'book.html?id=' + bid(2)); pg.wait_for_selector('#book:not([hidden])')
     chk('details: free Read Online shows Read button; paid Download (300) shows no download button', pg.query_selector('#bk-products a.btn') is not None and not pg.query_selector('#bk-products button') and 'Download' in pg.inner_text('#bk-products') and '₦300' in pg.inner_text('#bk-products'))
     pg.goto(BASE + 'book.html?id=' + bid(5)); pg.wait_for_selector('#book:not([hidden])'); chk('details: Download not offered shows "not available" and no download button', 'Download is not available' in pg.inner_text('#bk-products') and not pg.query_selector('#bk-products button'))
@@ -251,7 +251,7 @@ with sync_playwright() as p:
     # entitlements
     grant(pg, 1, 'stu1', 'download'); grant(pg, 5, 'stu1', 'read_online'); grant(pg, 6, 'stu1', 'download', status='revoked')
     pg.goto(BASE + 'book.html?id=' + bid(1)); pg.wait_for_selector('#book:not([hidden])')
-    chk('Download-only entitlement: Download button shown, Read button NOT shown (download does not include read)', pg.query_selector('#bk-products button') is not None and pg.query_selector('#bk-products a.btn') is None)
+    chk('Download-only entitlement: Download button shown, Read button NOT shown (download does not include read)', pg.query_selector('#bk-products button') is not None and pg.query_selector('#bk-products a[href*="reader.html"]') is None)
     pg.click('#bk-products button'); pg.wait_for_function("document.querySelector('#bk-status').textContent.includes('starting')"); sg = dbget(pg)['signed']
     chk('Download entitlement: server issues a signed link for download.pdf only', sg[-1]['path'] == bid(1) + '/download.pdf')
     pg.goto(BASE + 'book.html?id=' + bid(5)); pg.wait_for_selector('#book:not([hidden])')
@@ -267,7 +267,7 @@ with sync_playwright() as p:
     # writes denied
     r = table(pg, 'books', 'update', {'read_price': 0}); chk('SECURITY: student cannot change a book price', (r['d'] in (None, []) ) and (r['e'] is not None or r['d'] == []), str(r))
     r = table(pg, 'books', 'insert', {'title': 'Hack Book', 'author': 'Hacker', 'applies_to_all': True}); chk('SECURITY: student cannot add a book', r['e'] is not None and r['e']['code'] == '42501', str(r))
-    r = table(pg, 'book_purchases', 'insert', {'student_id': 'stu1', 'book_id': bid(1), 'purchase_type': 'download', 'amount': 0, 'payment_status': 'paid'}); chk('SECURITY: student cannot create a fake purchase record', r['e'] is not None and r['e']['code'] == '42501', str(r))
+    r = table(pg, 'book_purchases', 'insert', {'student_id': 'stu1', 'book_id': bid(1), 'purchase_type': 'download', 'amount': 0, 'payment_status': 'successful'}); chk('SECURITY: student cannot create a fake purchase record', r['e'] is not None and r['e']['code'] == '42501', str(r))
     r = table(pg, 'book_access', 'insert', {'student_id': 'stu1', 'book_id': bid(1), 'access_type': 'read_online', 'status': 'active'}); chk('SECURITY: student cannot create a fake access entitlement', r['e'] is not None and r['e']['code'] == '42501', str(r))
     r = table(pg, 'book_access', 'update', {'status': 'active'}); chk('SECURITY: student cannot re-activate a revoked entitlement', r['e'] is not None and r['e']['code'] == '42501', str(r))
     r = rpc(pg, 'admin_grant_book_access', {'p_book_id': bid(1), 'p_email': 'gn@example.com', 'p_type': 'read_online'}); chk('SECURITY: student cannot call the admin grant function', r['e'] and r['e']['code'] == '42501', str(r))
@@ -310,7 +310,7 @@ with sync_playwright() as p:
     login_token(pg, 'stu1', 'gn@example.com'); pg.goto(BASE + 'my-books.html'); pg.wait_for_selector('#mybooks:not([hidden])'); pg.wait_for_selector('#mb-list .book-card')
     t = pg.inner_text('#mybooks')
     chk('My Books: lists the student\'s own entitlement (Download active) with reading progress', 'GN Anatomy' in t and 'Download:' in t and 'Active' in t and 'page 5 of 40' in t and 'MW Antenatal' not in t, t[:300])
-    chk('My Books: purchase history shows own purchase with amount, payment and access status', 'REF-GN-1' in t and '1,000' in t and 'Paid' in t and 'Granted' in t)
+    chk('My Books: purchase history shows own purchase with amount, payment and access status', 'REF-GN-1' in t and '1,000' in t and 'Successful' in t and 'Granted' in t)
     chk('SECURITY: My Books never shows another student\'s purchase or reference', 'REF-MW-9' not in t)
     r = pg.evaluate("NP.client().from('book_purchases').select('id,student_id')").__class__ if False else None
     rr = pg.evaluate("NP.client().from('book_purchases').select('id,student_id').then(r=>r.data)"); chk('SECURITY: database returns only this student\'s purchase rows', len(rr) == 1 and rr[0]['student_id'] == 'stu1')

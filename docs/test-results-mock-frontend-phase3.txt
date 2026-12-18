@@ -84,4 +84,5 @@ PASS layout 768px: no JavaScript errors on the course pages
 PASS layout 1024px: no JavaScript errors on the course pages
 PASS layout 1440px: no JavaScript errors on the course pages
 PASS layout: no horizontal scrolling / tiny tap targets at 360, 390, 430, 768, 1024, 1440 px on admin courses (list and form), admin enrollments, admin dashboard, My Courses, course details, student dashboard
+
 MOCK-SUPABASE PHASE 3 FRONTEND TESTS: 86 passed, 0 failed, 86 total

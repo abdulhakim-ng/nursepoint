@@ -1,0 +1,81 @@
+PASS book details: paid Read Online and paid Download each link to checkout (no Read/Download button before payment)
+PASS book details: a free book has no Buy link
+PASS book details: free Read Online + paid Download -> only the Download product links to checkout
+PASS checkout: breakdown shows book price, Paystack fee and total (500.00 + 7.63 = 507.63, NGN)
+PASS checkout: shows the student name and email
+PASS checkout: Read Online purchase states that it does NOT include the PDF download
+PASS checkout: payments disabled -> Pay button disabled and a clear "not open" note is shown
+PASS checkout (payments disabled): no Edge Function was called
+PASS checkout: Download purchase shows its own price (1000.00 + fee) and says it does not include Read Online
+PASS checkout: payments enabled -> Pay button is enabled
+PASS checkout: three rapid clicks start only ONE payment request
+PASS checkout: the browser sent ONLY book_id and purchase_type (no price, fee, amount, student or email)
+PASS checkout: server-side pending record has the price AND fee calculated by the server (507.63) and NO access was granted
+PASS checkout: the student is redirected only to checkout.paystack.com
+PASS checkout (owner-pays mode): no fee added, total equals book price (1000.00), and says the academy pays the fee
+PASS checkout: if the payment cannot be started a clear message is shown and the button is usable again
+PASS checkout: another department's book cannot be bought
+PASS checkout: a free product has no checkout
+PASS checkout: a draft book cannot be bought
+PASS checkout: invalid book id is refused
+PASS checkout: invalid purchase type is refused
+PASS checkout: already-owned access cannot be bought again; a link to My Books is shown
+PASS checkout: a visitor who is not logged in is sent to the login page
+PASS checkout: no JavaScript errors
+PASS result: a student who only opens the success URL (nothing paid) is told the payment was NOT completed; no access
+PASS result: the page asked the server (paystack-verify) instead of deciding by itself
+PASS result: genuine verified Download payment -> "Payment successful", Download access only (no Read Online)
+PASS result: success page shows the book, amount and reference and links to the book page
+PASS result: failed payment -> "Payment failed", no access
+PASS result: amount/identity mismatch -> "We need to check this payment", NO access
+PASS result: if the verification service is down a calm message is shown with Check again; no access is granted
+PASS result: "Check again" completes once verification works; Read Online success links to the reader
+PASS result: another student's reference -> "Payment not found" (nothing revealed)
+PASS result: invalid reference is refused without calling the server
+PASS result: logged-out visitor is asked to log in, nothing is verified
+PASS payment result: no JavaScript errors
+PASS My Payments: shows only the signed-in student's 4 payments (not another student's)
+PASS My Payments: statuses (Successful, Failed, Pending, Abandoned) and price/fee/total are shown
+PASS dashboard: My Payments section and navigation link are present
+PASS My Payments: a student with no payments sees a friendly empty state
+PASS My Payments: logged-out visitor is sent to login
+PASS My Payments / dashboard: no JavaScript errors
+PASS admin payments: statistics show counts and money
+PASS admin payments: first page lists 15 of 21 payments; Next shows the remaining 6
+PASS admin payments: pager works
+PASS admin payments: status filter (failed)
+PASS admin payments: search by student name
+PASS admin payments: search by reference
+PASS admin payments: empty search shows the empty state
+PASS admin payments: there is NO control to mark a payment successful anywhere on the page
+PASS admin payments: detail shows reference, price, fee, total and status
+PASS admin refund: request recorded with a reminder to refund in the Paystack Dashboard first
+PASS admin refund: cannot be marked completed without the Paystack refund reference
+PASS admin refund: partial refund completed -> purchase stays successful and access stays (partial refund)
+PASS admin refund: refunding more than was paid is refused with a clear message
+PASS admin refund: full refund of the book price -> payment marked refunded and that product's access revoked
+PASS admin refund: audit history lists the refund steps
+PASS admin settings: defaults are Customer pays, 1.5 %, 100, 2500, cap 2000; payments disabled; live mode NOT approved
+PASS admin settings: invalid percentage is refused
+PASS admin settings: payments can be switched on and are saved
+PASS admin settings: fee policy can be changed (owner pays) without code changes
+PASS admin payments: no JavaScript errors
+PASS admin payments: a student cannot see the page content
+PASS mock security: student is denied admin_payment_stats
+PASS mock security: student is denied admin_payments_search
+PASS mock security: student is denied admin_request_refund
+PASS mock security: student is denied admin_update_payment_settings
+PASS mock security: student cannot read payment settings or refunds tables
+PASS mock security: student cannot insert a purchase record directly
+PASS mock security: student cannot change a purchase to successful / change its amount
+PASS mock security: the stored purchase was not changed
+PASS mock security: quote_book_payment returns server-calculated figures only (price/fee/total keys)
+PASS layout 360px: no JavaScript errors on the payment pages
+PASS layout 390px: no JavaScript errors on the payment pages
+PASS layout 430px: no JavaScript errors on the payment pages
+PASS layout 768px: no JavaScript errors on the payment pages
+PASS layout 1024px: no JavaScript errors on the payment pages
+PASS layout 1440px: no JavaScript errors on the payment pages
+PASS layout: no horizontal scrolling / tiny tap targets at 360, 390, 430, 768, 1024, 1440 px on checkout, payment result, My Payments, dashboard and admin payments
+
+MOCK-SUPABASE PAYMENTS PHASE FRONTEND TESTS: 79 passed, 0 failed, 79 total

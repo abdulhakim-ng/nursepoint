@@ -1,3 +1,5 @@
+> **Payments phase (Paystack) added** - see `docs/PHASE5_REPORT.md`. Not yet applied to the live database; Paystack test/live mode not yet tested.
+
 # NURSEPOINT ACADEMY - Phase 4 (Book Management and Online Bookstore, on top of Phases 1-3)
 
 Phase 4 start here: `docs/APPLY_PHASE4_MIGRATIONS.md`, then `docs/LIVE_TEST_CHECKLIST_PHASE4.md`, `docs/PHASE4_REPORT.md`.

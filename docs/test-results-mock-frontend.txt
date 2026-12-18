@@ -62,4 +62,5 @@ PASS layout 768px: no JavaScript errors
 PASS layout 1024px: no JavaScript errors
 PASS layout 1440px: no JavaScript errors
 PASS layout: no horizontal scrolling / tiny tap targets at 360, 390, 430, 768, 1024, 1440 px on login, register, forgot, reset, dashboard, admin login, admin dashboard
+
 MOCK-SUPABASE FRONTEND TESTS: 64 passed, 0 failed, 64 total
