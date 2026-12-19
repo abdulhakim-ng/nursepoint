@@ -1,0 +1,94 @@
+  1 | PASS   | 5 programmes exist, 3 departments unchanged                           | 
+  2 | PASS   | HND Nursing is under General Nursing                                  | 
+  3 | PASS   | ND Nursing under General Nursing                                      | 
+  4 | PASS   | Community Nursing under Community Nursing, pending                    | 
+  5 | PASS   | Basic Midwifery + ND Community Midwifery under Midwifery, pending     | 
+  6 | PASS   | ND/HND verified, 2 years, 2 levels x 2 semesters                      | 
+  7 | PASS   | level codes are ND I, ND II, HND I, HND II                            | 
+  8 | PASS   | pending programmes have no levels/duration/source invented            | 
+  9 | PASS   | HND clinical attachment recorded separately, not as a semester        | 
+ 10 | PASS   | existing students NOT auto-assigned                                   | 
+ 11 | PASS   | existing students and departments preserved                           | 
+ 12 | PASS   | no course/book list imported                                          | 
+ 13 | PASS   | all 5 programmes published                                            | 
+ 14 | PASS   | RLS enabled on all new tables                                         | 
+ 15 | PASS   | anon can read catalogue                                               | 
+ 16 | PASS   | catalogue: pending programme has no levels and is labelled pending    | 
+ 17 | PASS   | catalogue: ND Nursing has 2 levels with 2 semesters                   | 
+ 18 | PASS   | anon cannot read programmes table                                     | sqlstate 42501
+ 19 | PASS   | anon cannot call admin catalog                                        | sqlstate 42501
+ 20 | PASS   | student cannot read programmes table directly                         | 
+ 21 | PASS   | student cannot call admin catalog                                     | sqlstate 42501
+ 22 | PASS   | student cannot insert programme                                       | sqlstate 42501
+ 23 | PASS   | student cannot update programme (0 rows)                              | 
+ 24 | PASS   | student cannot delete programme (0 rows)                              | 
+ 25 | PASS   | student cannot write levels                                           | 
+ 26 | PASS   | student cannot read audit log (0 rows)                                | 
+ 27 | PASS   | student cannot self-assign programme via direct update                | sqlstate 42501
+ 28 | PASS   | student cannot change own department                                  | sqlstate 42501
+ 29 | PASS   | A profile incomplete initially                                        | 
+ 30 | PASS   | A cannot pick programme of another department (Community Nursing)     | sqlstate 22023
+ 31 | PASS   | A: verified programme without level/semester rejected                 | sqlstate 22023
+ 32 | PASS   | A: level of HND with ND programme rejected                            | sqlstate 22023
+ 33 | PASS   | A: semester not in chosen level rejected                              | sqlstate 22023
+ 34 | PASS   | A: random uuids rejected                                              | sqlstate 22023
+ 35 | PASS   | A: valid ND I / First semester accepted                               | 
+ 36 | PASS   | A: may move to ND II second semester within same programme            | 
+ 37 | PASS   | A: cannot switch to HND Nursing herself                               | sqlstate 42501
+ 38 | PASS   | direct update of level_id denied                                      | sqlstate 42501
+ 39 | PASS   | C: pending programme with level rejected                              | sqlstate 22023
+ 40 | PASS   | C: can select pending programme with no structure                     | 
+ 41 | PASS   | C: cannot clear programme                                             | sqlstate 42501
+ 42 | PASS   | admin catalog returns 5 programmes incl. pending                      | 
+ 43 | PASS   | admin sees student/course counts                                      | 
+ 44 | PASS   | admin can edit programme notes                                        | 
+ 45 | PASS   | verifying a pending programme with no levels is rejected              | sqlstate 23514
+ 46 | PASS   | cannot add level to verified programme                                | sqlstate 55000
+ 47 | PASS   | cannot delete semester of verified programme                          | sqlstate 55000
+ 48 | PASS   | duplicate programme name in department rejected                       | sqlstate 23505
+ 49 | PASS   | invalid slug rejected                                                 | sqlstate 23514
+ 50 | PASS   | admin adds level to pending programme                                 | 
+ 51 | PASS   | admin adds semester to pending programme                              | 
+ 52 | PASS   | admin verifies programme once structure complete                      | 
+ 53 | PASS   | verified_at/by set by database                                        | 
+ 54 | PASS   | back to pending                                                       | 
+ 55 | PASS   | pending clears verified_at                                            | 
+ 56 | PASS   | client cannot forge verified_by/at (column grant)                     | 
+ 57 | PASS   | verified_at not writable                                              | sqlstate 42501
+ 58 | PASS   | admin unpublishes programme                                           | 
+ 59 | PASS   | unpublished programme hidden from catalogue                           | 
+ 60 | PASS   | audit log records admin changes                                       | 
+ 61 | PASS   | admin can read audit log                                              | 
+ 62 | PASS   | admin sets student B placement to HND I / second semester             | 
+ 63 | PASS   | B moved to general-nursing / HND I / sem 2                            | 
+ 64 | PASS   | admin invalid combination rejected                                    | sqlstate 22023
+ 65 | PASS   | admin placement on draft programme rejected                           | sqlstate 22023
+ 66 | PASS   | student cannot call admin_set_student_academic                        | sqlstate 42501
+ 67 | PASS   | sign-up valid ND I/sem 1 stores placement                             | 
+ 68 | PASS   | sign-up pending programme w/o structure ok                            | 
+ 69 | PASS   | legacy sign-up (no academic meta) still works                         | 
+ 70 | PASS   | legacy sign-up profile is incomplete                                  | 
+ 71 | PASS   | sign-up: programme of other department rejected                       | sqlstate 22023
+ 72 | PASS   | sign-up: verified programme without level rejected                    | sqlstate 22023
+ 73 | PASS   | sign-up: HND level under ND programme rejected                        | sqlstate 22023
+ 74 | PASS   | sign-up: semester 3 rejected                                          | sqlstate 22023
+ 75 | PASS   | sign-up: pending programme with level rejected                        | sqlstate 22023
+ 76 | PASS   | sign-up: level without programme rejected                             | sqlstate 22023
+ 77 | PASS   | sign-up: unpublished programme rejected                               | sqlstate 22023
+ 78 | PASS   | sign-up cannot smuggle admin metadata into academic fields            | sqlstate 22023
+ 79 | PASS   | course: level from a different programme rejected                     | sqlstate 23503
+ 80 | PASS   | course: programme of other department rejected                        | sqlstate 23503
+ 81 | PASS   | course: programme with applies_to_all rejected                        | sqlstate 23514
+ 82 | PASS   | A (ND II s2) sees only dept-wide + programme-wide course              | 
+ 83 | PASS   | E1 (ND I s1) sees ND I S1, ND-wide, dept-wide; not HND                | 
+ 84 | PASS   | E1 can enrol in own course                                            | 
+ 85 | PASS   | E1 cannot enrol in HND course                                         | sqlstate 42501
+ 86 | PASS   | admin sees all 4 courses                                              | 
+ 87 | PASS   | admin can set course credit units/programme                           | 
+ 88 | PASS   | B (HND I s2 via admin) sees HND101? no (semester 2) but dept-wide yes | 
+ 89 | PASS   | legacy student without placement in midwifery sees no ND courses      | 
+ 90 | PASS   | C (community nursing pending) not shown general-nursing courses       | 
+ 91 | PASS   | books table has programme/level/semester/course relations             | 
+ 92 | PASS   | book: level of other programme rejected                               | sqlstate 23503
+ 93 | PASS   | cannot delete programme referenced by levels                          | sqlstate 23503
+ passed | failed | total 

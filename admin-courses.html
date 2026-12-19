@@ -19,7 +19,7 @@
 <main id="main"><section class="page-hero "><div class="container"><div class="crumbs"><a href="index.html">Home</a> / Courses management</div><h1>Courses Management</h1><p>Create, edit, publish and archive courses for each department.</p></div></section><div class="container content"><div class="note" data-needs-config hidden></div>
 <div class="note" id="guard-msg" role="status">Checking your access…</div>
 <div id="admin-courses" hidden>
-<nav class="subnav" aria-label="Admin sections"><a href="admin-dashboard.html">Overview and students</a><a href="admin-courses.html" aria-current="page">Courses</a><a href="admin-enrollments.html">Enrollments</a><a href="admin-books.html">Books</a><a href="admin-payments.html">Payments</a></nav>
+<nav class="subnav" aria-label="Admin sections"><a href="admin-dashboard.html">Overview and students</a><a href="admin-programmes.html">Programmes</a><a href="admin-courses.html" aria-current="page">Courses</a><a href="admin-enrollments.html">Enrollments</a><a href="admin-books.html">Books</a><a href="admin-payments.html">Payments</a></nav>
 <div class="dash-head"><div><h2 id="ad-welcome"></h2><p>Real figures from the database.</p></div><button class="btn btn-outline btn-sm" type="button" data-logout="admin-login.html">Log out</button></div>
 <div class="stats"><div class="stat"><strong id="cs-total">–</strong><span>Total courses</span></div><div class="stat"><strong id="cs-published">–</strong><span>Published</span></div><div class="stat"><strong id="cs-unpublished">–</strong><span>Unpublished (draft)</span></div><div class="stat"><strong id="cs-archived">–</strong><span>Archived</span></div></div>
 
@@ -41,6 +41,11 @@
 <div class="field "><label for="c-code">Course code</label><input id="c-code" name="c-code" type="text" required aria-describedby="c-code-err"><div class="hint">2 to 20 letters or numbers, e.g. GNS 101. Each code can be used once.</div><div class="field-error" id="c-code-err" aria-live="polite"></div></div>
 <div class="field "><label for="c-dept">Department</label><select id="c-dept" name="c-dept" required aria-describedby="c-dept-err"><option value="">Select…</option><option value="all">All departments</option><option value="general-nursing">General Nursing</option><option value="community-nursing">Community Nursing</option><option value="midwifery">Midwifery</option></select><div class="field-error" id="c-dept-err" aria-live="polite"></div></div>
 <div class="field "><label for="c-level">Level</label><select id="c-level" name="c-level" required aria-describedby="c-level-err"><option value="all">All levels</option><option value="year-1">Year 1</option><option value="year-2">Year 2</option><option value="year-3">Year 3</option><option value="year-4">Year 4</option><option value="other">Other</option></select><div class="field-error" id="c-level-err" aria-live="polite"></div></div>
+<div class="field "><label for="c-prog">Programme (optional)</label><select id="c-prog" name="c-prog" required aria-describedby="c-prog-err"><option value="">Select…</option></select><div class="field-error" id="c-prog-err" aria-live="polite"></div></div>
+<div class="field "><label for="c-alevel">Academic level (optional)</label><select id="c-alevel" name="c-alevel" required aria-describedby="c-alevel-err"><option value="">Select…</option></select><div class="field-error" id="c-alevel-err" aria-live="polite"></div></div>
+<div class="field "><label for="c-sem">Semester (optional)</label><select id="c-sem" name="c-sem" required aria-describedby="c-sem-err"><option value="">Select…</option></select><div class="field-error" id="c-sem-err" aria-live="polite"></div></div>
+<div class="note span2" id="c-acad-note" hidden></div>
+<div class="field "><label for="c-credits">Credit units (optional)</label><input id="c-credits" name="c-credits" type="text" aria-describedby="c-credits-err"><div class="hint">Optional whole number from 0 to 30. Only enter official values.</div><div class="field-error" id="c-credits-err" aria-live="polite"></div></div>
 <div class="field "><label for="c-duration">Duration (weeks) (optional)</label><input id="c-duration" name="c-duration" type="text" aria-describedby="c-duration-err"><div class="hint">A whole number from 1 to 260.</div><div class="field-error" id="c-duration-err" aria-live="polite"></div></div>
 <div class="field span2"><label for="c-desc">Description (optional)</label><textarea id="c-desc" name="c-desc" aria-describedby="c-desc-err"></textarea><div class="field-error" id="c-desc-err" aria-live="polite"></div></div>
 <div class="field span2"><label for="c-obj">Learning objectives (optional)</label><textarea id="c-obj" name="c-obj" class="tall" aria-describedby="c-obj-err"></textarea><div class="hint">One objective per line. Up to 20 objectives, 300 characters each.</div><div class="field-error" id="c-obj-err" aria-live="polite"></div></div>
@@ -67,5 +72,5 @@
 <script src="assets/js/auth.js"></script>
 <script src="assets/js/books-data.js"></script>
 <script src="assets/js/main.js"></script>
-<script src="assets/js/courses-common.js"></script><script src="assets/js/admin-courses.js"></script>
+<script src="assets/js/academic-common.js"></script><script src="assets/js/courses-common.js"></script><script src="assets/js/admin-courses.js"></script>
 </body></html>

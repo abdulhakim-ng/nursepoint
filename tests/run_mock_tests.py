@@ -42,10 +42,15 @@ def add_user(pg, email, pw, dept='d1', name='Seed Student', confirmed=True, admi
     return dbget(pg)['users'][-1]['id']
 def login_token(pg, uid, email='x@y.z'):
     pg.evaluate("([id,e])=>localStorage.setItem('sb-mock-auth-token',JSON.stringify({access_token:'mock-'+id,expires_at:Math.floor(Date.now()/1000)+3600,user:{id,email:e}}))", [uid, email])
+def pick_academic(pg):  # Phase 6: registration now asks Programme -> Level -> Semester (first available choice)
+    pg.wait_for_timeout(150)
+    if pg.is_visible('#r-prog'):
+        pg.select_option('#r-prog', index=1)
+        if pg.is_visible('#r-alevel'): pg.select_option('#r-alevel', index=1); pg.select_option('#r-sem', index=1)
 def fill_register(pg, name='Amina Yusuf', email='amina@example.com', phone='08012345678', pw='Passw0rdX', dept='general-nursing', level='year-2', inst='Test School of Nursing', pw2=None, terms=True):
     pg.goto(BASE + 'register.html')
     pg.fill('#r-name', name); pg.fill('#r-email', email); pg.fill('#r-phone', phone); pg.fill('#r-pw', pw); pg.fill('#r-pw2', pw2 or pw)
-    pg.select_option('#r-dept', dept); pg.select_option('#r-level', level); pg.fill('#r-inst', inst)
+    pg.select_option('#r-dept', dept); pick_academic(pg); pg.fill('#r-inst', inst)
     if terms: pg.check('#r-terms')
 def submit(pg): pg.click('form[data-validate] button[type=submit]')
 def status(pg, sel='form[data-validate] .form-status'): pg.wait_for_function("(s)=>{const e=document.querySelector(s);return e&&e.textContent.trim().length>0}", arg=sel, timeout=5000); return pg.inner_text(sel)
@@ -98,7 +103,7 @@ with sync_playwright() as p:
     do_login(pg, 'amina@example.com', 'Passw0rdX'); pg.wait_for_url('**/dashboard.html'); pg.wait_for_selector('#dash:not([hidden])')
     chk('login: success reaches the student dashboard with real profile data',
         'Amina' in pg.inner_text('#d-welcome') and pg.inner_text('#d-dept') == 'General Nursing' and pg.inner_text('#d-inst') == 'Test School of Nursing'
-        and pg.inner_text('#d-level') == 'Year 2' and pg.inner_text('#d-phone') == '08012345678' and pg.inner_text('#d-email') == 'amina@example.com' and pg.inner_text('#d-status') == 'Active')
+        and pg.inner_text('#d-prog') == 'ND Nursing' and pg.inner_text('#d-alevel') == 'ND I' and pg.inner_text('#d-phone') == '08012345678' and pg.inner_text('#d-email') == 'amina@example.com' and pg.inner_text('#d-status') == 'Active')
     chk('dashboard: future sections are marked "Coming soon" and no fake numbers shown', pg.locator('.soon-tag').count() == 7)
     pg.reload(); pg.wait_for_selector('#dash:not([hidden])')
     chk('session: survives a page reload', 'Amina' in pg.inner_text('#d-welcome'))

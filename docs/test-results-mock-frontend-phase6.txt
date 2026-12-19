@@ -1,0 +1,58 @@
+PASS register: academic fields hidden before a department is chosen
+PASS General Nursing shows ND Nursing and HND Nursing only
+PASS HND Nursing is a programme under General Nursing (not a department)
+PASS levels hidden until programme chosen
+PASS HND Nursing levels are HND I and HND II
+PASS semesters are First and Second Semester
+PASS changing programme resets levels (ND I/ND II)
+PASS Community Nursing shows its pending programme
+PASS pending programme: no levels/semesters offered, explanation shown
+PASS Midwifery shows Basic Midwifery and ND Community Midwifery (both pending)
+PASS no fake levels for pending midwifery programmes
+PASS legacy Level of study field removed from registration
+PASS register: no JS errors
+PASS register ND I / Second Semester stores programme, level, semester
+PASS legacy level_of_study not required for new students
+PASS register pending programme: programme only, no level/semester invented
+PASS verified programme without level/semester is blocked in the form
+PASS programme is required when programmes exist
+PASS backend rejects all 6 invalid sign-up combinations
+PASS existing student NOT auto-assigned
+PASS existing student sees the complete-your-profile prompt
+PASS dashboard shows Not set for programme
+PASS academic profile saved and displayed
+PASS prompt disappears once complete
+PASS programme locked after selection
+PASS student may move level/semester within own programme
+PASS student cannot change programme, mix levels, self-assign by direct update, or edit programmes
+PASS student: no JS errors
+PASS pending programme in dashboard: level/semester hidden
+PASS pending programme saved without inventing levels; labelled pending
+PASS admin sees all 5 programmes
+PASS Verified/Pending badges shown
+PASS verified programme structure is locked
+PASS ND Nursing shows ND I and ND II
+PASS HND attachment recorded separately
+PASS pending programme: structure editable, nothing invented
+PASS cannot verify a programme without levels
+PASS admin can add level and semester to a pending programme
+PASS admin verifies programme once structure is complete
+PASS admin creates a new draft programme
+PASS audit trail recorded
+PASS admin programmes: no JS errors
+PASS student redirected away from admin programmes page
+PASS student RLS: no programme rows, insert denied, admin RPCs denied, audit log empty
+PASS admin student list shows Not set for unplaced students
+PASS admin sets student placement
+PASS placement stored
+PASS admin students: no JS errors
+PASS admin creates a course tied to programme/level/semester with credit units
+PASS student sees only courses for own programme/level/semester (+ department-wide)
+PASS enrolment enforces the same filtering in the backend
+PASS no horizontal overflow at 360px (register, dashboard, admin programmes, programme edit, admin dashboard)
+PASS no horizontal overflow at 390px (register, dashboard, admin programmes, programme edit, admin dashboard)
+PASS no horizontal overflow at 430px (register, dashboard, admin programmes, programme edit, admin dashboard)
+PASS no horizontal overflow at 768px (register, dashboard, admin programmes, programme edit, admin dashboard)
+PASS no horizontal overflow at 1024px (register, dashboard, admin programmes, programme edit, admin dashboard)
+PASS no horizontal overflow at 1440px (register, dashboard, admin programmes, programme edit, admin dashboard)
+57/57 passed
