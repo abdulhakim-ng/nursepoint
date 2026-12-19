@@ -10,17 +10,48 @@
     t('d-welcome', 'Welcome, ' + p.full_name.split(' ')[0]);
     t('d-name', p.full_name); t('d-email', p.email); t('d-phone', p.phone); t('d-inst', p.institution);
     t('d-dept', p.departments ? p.departments.name : 'Not set'); t('d-dept-big', p.departments ? p.departments.name : 'Not set');
-    t('d-level', NP.LEVELS[p.level_of_study] || p.level_of_study); t('d-since', fmt(p.created_at));
+    t('d-level', p.level_of_study ? (NP.LEVELS[p.level_of_study] || p.level_of_study) : '-'); t('d-since', fmt(p.created_at));
     var st = $('#d-status'); st.textContent = p.account_status === 'active' ? 'Active' : 'Deactivated'; st.className = 'status-pill ' + p.account_status;
     t('d-status-txt', p.account_status === 'active' ? 'Active' : 'Deactivated');
-    $('#p-name').value = p.full_name; $('#p-phone').value = p.phone; $('#p-inst').value = p.institution; $('#p-level').value = p.level_of_study;
+    $('#p-name').value = p.full_name; $('#p-phone').value = p.phone; $('#p-inst').value = p.institution;
   }
+  /* Academic profile (Phase 6). Programme can be chosen once; the database validates every combination. */
+  var acadCtx = null, acadCat = null;
+  function renderAcademic(a) {
+    t('d-prog', a && a.programme ? a.programme + (a.verification_status === 'pending' ? ' (structure pending verification)' : '') : 'Not set');
+    t('d-alevel', a && a.level ? a.level : (a && a.programme && a.verification_status === 'pending' ? 'Pending verification' : 'Not set'));
+    t('d-sem', a && a.semester ? a.semester : (a && a.programme && a.verification_status === 'pending' ? 'Pending verification' : 'Not set'));
+    $('#acad-prompt').hidden = !!(a && a.complete);
+  }
+  async function academicInit(sb, deptSlug) {
+    var card = $('#acad-card'), a = null, r = null;
+    try { r = await sb.rpc('my_academic_profile'); } catch (e) { r = null; }
+    if (!r || r.error) return;                       // migration not applied: keep the older dashboard
+    a = r.data; renderAcademic(a);
+    acadCat = await NP.academic.load(sb); if (!acadCat) return;
+    card.hidden = false;
+    acadCtx = NP.academic.bind({ cat: acadCat, dept: function () { return deptSlug; }, prog: $('#ap-prog'), level: $('#ap-level'), sem: $('#ap-sem'), note: $('#acad-note') });
+    if (a && a.programme_id) {
+      $('#ap-prog').value = a.programme_id; $('#ap-prog').dispatchEvent(new Event('change'));
+      if (a.level_id) { $('#ap-level').value = a.level_id; $('#ap-level').dispatchEvent(new Event('change')); }
+      if (a.semester_id) $('#ap-sem').value = a.semester_id;
+      $('#ap-prog').disabled = true; $('#ap-hint').textContent = 'Your programme can only be changed by an administrator. You can update your level and semester.';
+    }
+  }
+  H.academic = async function (form) {
+    var sb = sbRef; if (!sb || !acadCtx) return;
+    var v = acadCtx.value(), b = $('button[type=submit]', form); b.disabled = true;
+    var r = await sb.rpc('set_my_academic_profile', { p_programme: v.programme_id, p_level: v.level_id, p_semester: v.semester_id });
+    b.disabled = false;
+    if (r.error) { NP.setStatus(form, NP.academic.errorText(r.error), 'error'); return; }
+    renderAcademic(r.data); $('#ap-prog').disabled = true; NP.setStatus(form, 'Your academic profile has been saved.', 'ok');
+  };
   H.profile = async function (form) {
     var sb = sbRef; if (!sb || !cur) return;
     var b = $('button[type=submit]', form); b.disabled = true;
     var r = await sb.from('profiles').update({
       full_name: $('#p-name').value.trim(), phone: $('#p-phone').value.trim(),
-      institution: $('#p-inst').value.trim(), level_of_study: $('#p-level').value
+      institution: $('#p-inst').value.trim()
     }).eq('id', cur.id).select('full_name,email,phone,institution,level_of_study,account_status,created_at,departments(name,slug)');
     b.disabled = false;
     if (r.error) { NP.setStatus(form, 'Your details could not be saved: ' + (r.error.code === '23514' ? 'one of the values is not valid.' : 'please try again.'), 'error'); return; }
@@ -81,7 +112,7 @@
         msg.textContent = 'No student profile was found for this account. Please contact the academy.'; return;
       }
       if (q.data.account_status !== 'active') { await sb.auth.signOut(); NP.flash('This account has been deactivated. Please contact the academy.', 'error'); location.replace('login.html'); return; }
-      render(q.data); msg.hidden = true; box.hidden = false; courseSummary(sb); bookSummary(sb); paymentSummary(sb);
+      render(q.data); academicInit(sb, q.data.departments ? q.data.departments.slug : ''); msg.hidden = true; box.hidden = false; courseSummary(sb); bookSummary(sb); paymentSummary(sb);
       sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') location.replace('login.html?loggedout=1'); });
     } catch (e) { msg.textContent = 'Something went wrong while loading your dashboard. Please refresh the page.'; }
   });

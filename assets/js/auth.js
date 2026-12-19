@@ -96,13 +96,20 @@
     var sb = need(form); if (!sb) return;
     var dept = form.querySelector('#r-dept').value, email = val(form, 'r-email').toLowerCase();
     if (!(CFG.departments && Object.prototype.hasOwnProperty.call(CFG.departments, dept))) { setStatus(form, 'Please choose a valid department.', 'error'); return; }
+    var acad = {}, R = window.NP_REG;
+    if (R && R.loaded && R.ctx) {
+      var v = R.ctx.value();
+      if (v.programme_slug) acad.programme = v.programme_slug;
+      if (v.level_code) acad.level = v.level_code;
+      if (v.semester_number) acad.semester = v.semester_number;
+    }
     busy(form, true);
     try {
       var res = await sb.auth.signUp({
         email: email, password: form.querySelector('#r-pw').value,
         options: {
           emailRedirectTo: abs('login.html?verified=1'),
-          data: { full_name: val(form, 'r-name'), phone: val(form, 'r-phone'), institution: val(form, 'r-inst'), department: dept, level_of_study: form.querySelector('#r-level').value }
+          data: Object.assign({ full_name: val(form, 'r-name'), phone: val(form, 'r-phone'), institution: val(form, 'r-inst'), department: dept }, acad)
         }
       });
       if (res.error) throw res.error;

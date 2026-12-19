@@ -4,8 +4,8 @@
   'use strict';
   var H = window.NP_AUTH_HANDLERS = window.NP_AUTH_HANDLERS || {};
   var NP = window.NP, $ = NP.$, el = NP.el, sb = null, depts = [], bySlug = {}, page = 0, PAGE = 15, total = 0, timer = null;
-  var editing = null, coverFile = null, removeCover = false;
-  var COLS = 'id,code,title,description,department_id,applies_to_all,level,duration_weeks,cover_image_path,learning_objectives,status,enrollment_enabled,requires_approval,published_at,created_at,updated_at,departments(name,slug)';
+  var acctx = null, editing = null, coverFile = null, removeCover = false;
+  var COLS = 'id,code,title,description,department_id,applies_to_all,level,duration_weeks,cover_image_path,learning_objectives,status,enrollment_enabled,requires_approval,programme_id,academic_level_id,semester_id,credit_units,published_at,created_at,updated_at,departments(name,slug)';
   function msg(id, text, kind) { var s = $('#' + id); s.textContent = text; s.className = 'form-status show' + (kind === 'ok' ? ' ok' : ' err'); }
 
   async function loadCourses() {
@@ -51,6 +51,15 @@
     $('#c-level').value = c ? c.level : 'all'; $('#c-duration').value = c && c.duration_weeks ? c.duration_weeks : '';
     $('#c-obj').value = c ? c.learning_objectives.join('\n') : ''; $('#c-status').value = c ? c.status : 'draft';
     $('#c-enroll').checked = c ? c.enrollment_enabled : true; $('#c-approval').checked = c ? c.requires_approval : false;
+    if (acctx) {
+      acctx.refresh();
+      if (c && c.programme_id) {
+        $('#c-prog').value = c.programme_id; $('#c-prog').dispatchEvent(new Event('change'));
+        if (c.academic_level_id) { $('#c-alevel').value = c.academic_level_id; $('#c-alevel').dispatchEvent(new Event('change')); }
+        if (c.semester_id) $('#c-sem').value = c.semester_id;
+      }
+      $('#c-credits').value = c && c.credit_units != null ? c.credit_units : '';
+    }
     $('#c-cover').value = ''; $('#cv-remove-wrap').hidden = !(c && c.cover_image_path); $('#c-cover-remove').checked = false;
     setPreview(c ? NP.coverUrl(c.cover_image_path) : '');
     $('#btn-delete').hidden = !c; $('#course-form .form-status').textContent = ''; $('#course-form .form-status').className = 'form-status';
@@ -65,6 +74,8 @@
     var objs = $('#c-obj').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
     if (objs.length > 20) { fe('c-obj', 'Use at most 20 objectives.'); return; }
     if (objs.some(function (o) { return o.length > 300; })) { fe('c-obj', 'Each objective must be 300 characters or fewer.'); return; }
+    var cr = $('#c-credits').value.trim();
+    if (acctx && cr && (!/^\d+$/.test(cr) || Number(cr) > 30)) { fe('c-credits', 'Enter a whole number from 0 to 30.'); $('#c-credits').focus(); return; }
     var slug = $('#c-dept').value, all = slug === 'all';
     if (!all && !bySlug[slug]) { fe('c-dept', 'Please choose a department.'); return; }
     var btn = $('button[type=submit]', form); btn.disabled = true; NP.setStatus(form, 'Saving…', 'ok');
@@ -83,6 +94,11 @@
     }
     var payload = { code: $('#c-code').value.trim(), title: $('#c-title').value.trim(), description: $('#c-desc').value.trim(), department_id: all ? null : bySlug[slug].id, applies_to_all: all,
       level: $('#c-level').value, duration_weeks: durN, learning_objectives: objs, status: $('#c-status').value, enrollment_enabled: $('#c-enroll').checked, requires_approval: $('#c-approval').checked, cover_image_path: newPath };
+    if (acctx) {
+      var av = acctx.value();
+      payload.programme_id = all ? null : av.programme_id; payload.academic_level_id = all ? null : av.level_id; payload.semester_id = all ? null : av.semester_id;
+      payload.credit_units = cr ? Number(cr) : null;
+    }
     var r = editing ? await sb.from('courses').update(payload).eq('id', editing.id).select(COLS) : await sb.from('courses').insert(payload).select(COLS);
     btn.disabled = false;
     if (r.error || !r.data || !r.data.length) {
@@ -116,6 +132,9 @@
         bySlug[d.slug] = d;
         var o = el('option', d.name); o.value = d.id; $('#c-dept-f').appendChild(o);   // the form's own department list is fixed in the page (slugs + all departments)
       });
+      var cat = await NP.academic.load(sb);
+      if (cat) { acctx = NP.academic.bind({ cat: cat, dept: function () { return $('#c-dept').value; }, prog: $('#c-prog'), level: $('#c-alevel'), sem: $('#c-sem'), note: $('#c-acad-note'), optional: true }); $('#c-dept').addEventListener('change', function () { acctx.refresh(); }); }
+      else NP.academic.hideAll({ prog: $('#c-prog'), level: $('#c-alevel'), sem: $('#c-sem') }), $('#c-credits').closest('.field').hidden = true;
       m.hidden = true; $('#admin-courses').hidden = false; $('#ad-welcome').textContent = 'Courses management';
       await loadStats(); await loadCourses();
       $('#c-search').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { page = 0; loadCourses(); }, 300); });
