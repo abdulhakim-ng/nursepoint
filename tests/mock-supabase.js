@@ -111,9 +111,11 @@
         (!topic || String(q.topic).toLowerCase() === String(topic).toLowerCase()) && d.qopts.filter(function (o) { return o.question_id === q.id; }).length >= 2;
     });
   }
+  function cbtSnap(d, q) { var os = d.qopts.filter(function (o) { return o.question_id === q.id; }).sort(function (x, y) { return x.position - y.position; });
+    return { question_type: q.question_type, question_text: q.question_text, explanation: q.explanation, difficulty: q.difficulty, topic: q.topic, options: os.map(function (o) { return { id: o.id, label: o.label, is_correct: !!o.is_correct }; }) }; }
   function cbtGrade(d, a, status) {
     var qs = d.paq.filter(function (x) { return x.attempt_id === a.id; });
-    qs.forEach(function (x) { var o = d.qopts.filter(function (y) { return y.id === x.selected_option_id && y.question_id === x.question_id; })[0]; x.is_correct = !!(o && o.is_correct); });
+    qs.forEach(function (x) { var o = (x.snapshot.options || []).filter(function (y) { return y.id === x.selected_option_id; })[0]; x.is_correct = !!(o && o.is_correct); });
     var c = qs.filter(function (x) { return x.is_correct; }).length, t = qs.length;
     a.status = status; a.total = t; a.correct = c; a.score_pct = Math.round(10000 * c / Math.max(t, 1)) / 100; a.passed = a.score_pct >= a.pass_mark; a.submitted_at = status === 'expired' ? a.deadline : new Date().toISOString();
   }
@@ -124,15 +126,15 @@
     var r = { id: a.id, status: a.status, course: { code: c.code, title: c.title }, started_at: a.started_at, deadline: a.deadline, server_now: new Date().toISOString(), duration_minutes: a.duration_minutes, pass_mark: a.pass_mark, difficulty: a.difficulty, topic: a.topic, question_count: d.paq.filter(function (x) { return x.attempt_id === a.id; }).length };
     var rows = d.paq.filter(function (x) { return x.attempt_id === a.id; }).sort(function (x, y) { return x.position - y.position; });
     if (a.status === 'in_progress') {
-      r.questions = rows.map(function (pq) { var q = d.questions.filter(function (x) { return x.id === pq.question_id; })[0];
-        return { id: q.id, position: pq.position, type: q.question_type, text: q.question_text, difficulty: q.difficulty, marked: pq.marked_review, selected_option_id: pq.selected_option_id,
-          options: pq.option_order.map(function (oid) { var o = d.qopts.filter(function (y) { return y.id === oid; })[0]; return o && { id: o.id, label: o.label }; }).filter(Boolean) }; });
+      r.questions = rows.map(function (pq) { var q = pq.snapshot;
+        return { id: pq.question_id, position: pq.position, type: q.question_type, text: q.question_text, difficulty: q.difficulty, marked: pq.marked_review, selected_option_id: pq.selected_option_id,
+          options: pq.option_order.map(function (oid) { var o = q.options.filter(function (y) { return y.id === oid; })[0]; return o && { id: o.id, label: o.label }; }).filter(Boolean) }; });
       return r;
     }
     if (a.show_results) { r.total = a.total; r.correct = a.correct; r.incorrect = a.total - a.correct; r.score_pct = a.score_pct; r.passed = a.passed; r.submitted_at = a.submitted_at; } else { r.results_hidden = true; r.submitted_at = a.submitted_at; }
-    if (a.show_results && a.show_answers) r.review = rows.map(function (pq) { var q = d.questions.filter(function (x) { return x.id === pq.question_id; })[0];
-      return { id: q.id, position: pq.position, text: q.question_text, is_correct: pq.is_correct, selected_option_id: pq.selected_option_id, explanation: a.show_explanations ? q.explanation : null,
-        options: pq.option_order.map(function (oid) { var o = d.qopts.filter(function (y) { return y.id === oid; })[0]; return o && { id: o.id, label: o.label, is_correct: o.is_correct }; }).filter(Boolean) }; });
+    if (a.show_results && a.show_answers) r.review = rows.map(function (pq) { var q = pq.snapshot;
+      return { id: pq.question_id, position: pq.position, text: q.question_text, is_correct: pq.is_correct, selected_option_id: pq.selected_option_id, explanation: a.show_explanations ? q.explanation : null,
+        options: pq.option_order.map(function (oid) { var o = q.options.filter(function (y) { return y.id === oid; })[0]; return o && { id: o.id, label: o.label, is_correct: o.is_correct }; }).filter(Boolean) }; });
     return r;
   }
   function cbtRpc(name, args, d, me, er) {
@@ -203,7 +205,7 @@
       var diff = cfg2.allow_difficulty_choice && ['easy', 'medium', 'hard'].indexOf(args.p_difficulty) > -1 ? args.p_difficulty : null, topic = String(args.p_topic || '').trim() || null;
       var el2 = cbtEligible(d, me, args.p_course, diff, topic); if (!el2.length) return er('P0002', 'no_questions', 404);
       d.n++; var a2 = { id: 'pa-' + d.n, student_id: me, course_id: args.p_course, difficulty: diff, topic: topic, duration_minutes: cfg2.duration_minutes, pass_mark: cfg2.pass_mark, show_results: cfg2.show_results, show_answers: cfg2.show_answers, show_explanations: cfg2.show_explanations, started_at: new Date().toISOString(), deadline: new Date(Date.now() + cfg2.duration_minutes * 60000).toISOString(), submitted_at: null, status: 'in_progress', total: null, correct: null, score_pct: null, passed: null };
-      d.pattempts.push(a2); cbtShuffle(el2).slice(0, n).forEach(function (q, i) { d.paq.push({ attempt_id: a2.id, question_id: q.id, position: i + 1, option_order: cbtShuffle(d.qopts.filter(function (o) { return o.question_id === q.id; }).map(function (o) { return o.id; })), selected_option_id: null, marked_review: false, answered_at: null, is_correct: null }); });
+      d.pattempts.push(a2); cbtShuffle(el2).slice(0, n).forEach(function (q, i) { d.paq.push({ attempt_id: a2.id, question_id: q.id, position: i + 1, option_order: cbtShuffle(d.qopts.filter(function (o) { return o.question_id === q.id; }).map(function (o) { return o.id; })), snapshot: cbtSnap(d, q), selected_option_id: null, marked_review: false, answered_at: null, is_correct: null }); });
       save(d); return { data: cbtView(d, a2), error: null };
     }
     var a = d.pattempts.filter(function (x) { return x.id === args.p_id || x.id === args.p_attempt; })[0]; if (a && a.student_id !== me) a = null;

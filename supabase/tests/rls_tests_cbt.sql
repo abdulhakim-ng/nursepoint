@@ -281,6 +281,77 @@ select t.expect_error('a question used in attempts cannot be deleted (archive in
 select public.admin_delete_question(t.ref('qdraft')::uuid);
 select t.ok('an unused question can be deleted (options cascade)', (select count(*) = 0 from public.questions where id = t.ref('qdraft')::uuid) and (select count(*) = 0 from public.question_options where question_id = t.ref('qdraft')::uuid));
 select t.expect_error('deleting a course that has questions is blocked', $$delete from public.courses where id = 'c1000000-0000-0000-0000-000000000001'$$, '23503');
+
+-- ===== HISTORICAL SNAPSHOT: later edits / archiving / option changes never alter past attempts ====================
+select t.act_super();
+update public.practice_attempts set status = 'submitted', total = 0, correct = 0, score_pct = 0, passed = false, submitted_at = now() where status = 'in_progress';
+update public.practice_settings set enabled = true, max_questions = 50, max_attempts = null, allow_difficulty_choice = true, show_results = true, show_answers = true, show_explanations = true, pass_mark = 50 where course_id = 'c1000000-0000-0000-0000-000000000001';
+update public.practice_settings set enabled = true, max_attempts = null, show_results = true, show_answers = true, show_explanations = true where course_id is null;
+select t.act_as(t.adm());
+insert into t.refs select 'snq1', public.admin_save_question(t.mcq('Snapshot question alpha','c1000000-0000-0000-0000-000000000001','published','easy'))::text;
+insert into t.refs select 'snq2', public.admin_save_question(t.mcq('Snapshot question beta','c1000000-0000-0000-0000-000000000001','published','hard'))::text;
+select t.act_as(t.a());
+-- attempt S1 (will be submitted BEFORE any edit); topic filter so it contains only the two snapshot questions would not work (same topic), so use all eligible
+insert into t.refs select 'S1', (public.start_practice('c1000000-0000-0000-0000-000000000001', 50)->>'id');
+select t.act_super();
+select t.ok('S1 stored a full snapshot for every question', (select count(*) > 0 and bool_and(snapshot ? 'question_text' and snapshot ? 'explanation' and snapshot ? 'difficulty' and snapshot ? 'topic' and jsonb_array_length(snapshot->'options') >= 2) from public.practice_attempt_questions where attempt_id = t.ref('S1')::uuid));
+select t.act_as(t.a());
+select t.act_super();
+select t.ok('snapshot contains exactly one correct option per question', (select bool_and((select count(*) from jsonb_array_elements(snapshot->'options') o where (o->>'is_correct')::boolean) = 1) from public.practice_attempt_questions where attempt_id = t.ref('S1')::uuid));
+select t.act_as(t.a());
+-- answer alpha correctly, beta wrongly, leave the rest; submit
+select public.save_practice_answer(t.ref('S1')::uuid, t.ref('snq1')::uuid, t.opt(t.ref('S1')::uuid, 'Snapshot question alpha', true));
+select public.save_practice_answer(t.ref('S1')::uuid, t.ref('snq2')::uuid, t.opt(t.ref('S1')::uuid, 'Snapshot question beta', false));
+insert into t.refs select 'S1res', public.submit_practice(t.ref('S1')::uuid)::text;
+-- attempt S2 (open / in progress while the admin edits)
+insert into t.refs select 'S2', (public.start_practice('c1000000-0000-0000-0000-000000000001', 50)->>'id');
+insert into t.refs select 'S2view', (public.get_practice_attempt(t.ref('S2')::uuid)->'questions')::text;
+select t.act_super();
+insert into t.refs select 'S2right', (select o->>'id' from public.practice_attempt_questions pq, jsonb_array_elements(pq.snapshot->'options') o
+  where pq.attempt_id = t.ref('S2')::uuid and pq.question_id = t.ref('snq1')::uuid and (o->>'is_correct')::boolean);
+-- ADMIN EDITS EVERYTHING: text, explanation, difficulty, topic, all options (new labels, correct answer moved, old options deleted), then archives
+select t.act_as(t.adm());
+select public.admin_save_question(jsonb_build_object('id', t.ref('snq1'), 'question_type','mcq','question_text','EDITED alpha text','explanation','EDITED EXPLANATION','difficulty','hard','topic','EDITED TOPIC',
+  'course_id','c1000000-0000-0000-0000-000000000001','status','published',
+  'options', jsonb_build_array(jsonb_build_object('label','New A','is_correct',true), jsonb_build_object('label','New B','is_correct',false))));
+select public.admin_save_question(jsonb_build_object('id', t.ref('snq2'), 'question_type','mcq','question_text','EDITED beta text','explanation','EDITED EXPLANATION','difficulty','easy','topic','EDITED TOPIC',
+  'course_id','c1000000-0000-0000-0000-000000000001','status','published',
+  'options', jsonb_build_array(jsonb_build_object('label','Other X','is_correct',false), jsonb_build_object('label','Other Y','is_correct',true))));
+select t.ok('admin edit really changed the live question', (select question_text = 'EDITED alpha text' from public.questions where id = t.ref('snq1')::uuid) and not exists (select 1 from public.question_options where label = 'Right' and question_id = t.ref('snq1')::uuid));
+select public.admin_set_question_status(array[t.ref('snq1')::uuid, t.ref('snq2')::uuid], 'archived');
+select t.act_as(t.a());
+-- S1 (submitted before the edit): review identical, score unchanged
+select t.ok('S1 review is byte-for-byte unchanged after edit + archive', (public.get_practice_attempt(t.ref('S1')::uuid)->'review') = (t.ref('S1res')::jsonb->'review'));
+select t.ok('S1 score and result unchanged', (public.get_practice_attempt(t.ref('S1')::uuid)->>'score_pct') = (t.ref('S1res')::jsonb->>'score_pct') and (public.get_practice_attempt(t.ref('S1')::uuid)->>'correct') = (t.ref('S1res')::jsonb->>'correct'));
+select t.ok('S1 review still shows the ORIGINAL text, explanation and options', position('Snapshot question alpha' in public.get_practice_attempt(t.ref('S1')::uuid)::text) > 0 and position('EDITED' in public.get_practice_attempt(t.ref('S1')::uuid)::text) = 0 and position('Because Snapshot question alpha' in public.get_practice_attempt(t.ref('S1')::uuid)::text) > 0 and position('New A' in public.get_practice_attempt(t.ref('S1')::uuid)::text) = 0);
+select t.ok('S1 still marks the originally correct option as correct', exists (select 1 from jsonb_array_elements(public.get_practice_attempt(t.ref('S1')::uuid)->'review') q, jsonb_array_elements(q->'options') o where q->>'text' = 'Snapshot question alpha' and o->>'label' = 'Right' and (o->>'is_correct')::boolean));
+-- S2 (open during the edit): question view unchanged, original option ids still saveable, marking uses the snapshot
+select t.ok('in-progress S2 shows the original questions after edit', (public.get_practice_attempt(t.ref('S2')::uuid)->'questions')::text = t.ref('S2view') and position('EDITED' in t.ref('S2view')) = 0);
+select t.ok('in-progress view still hides correct answers', position('is_correct' in public.get_practice_attempt(t.ref('S2')::uuid)::text) = 0 and position('Because' in public.get_practice_attempt(t.ref('S2')::uuid)::text) = 0);
+select t.ok('answering with an ORIGINAL option (since deleted from the live question) is accepted', (public.save_practice_answer(t.ref('S2')::uuid, t.ref('snq1')::uuid, t.ref('S2right')::uuid)->>'ok')::boolean);
+insert into t.refs select 'S2res', public.submit_practice(t.ref('S2')::uuid)::text;
+select t.ok('S2 is marked against the ORIGINAL correct answer', exists (select 1 from jsonb_array_elements(t.ref('S2res')::jsonb->'review') q where q->>'text' = 'Snapshot question alpha' and (q->>'is_correct')::boolean));
+select t.ok('S2 review shows original explanation, not the edited one', position('EDITED' in t.ref('S2res')) = 0 and position('Because Snapshot question alpha' in t.ref('S2res')) > 0);
+-- history list still fine
+select t.ok('history still lists both attempts', (select count(*) from jsonb_array_elements(public.my_practice_history()) h where h->>'id' in (t.ref('S1'), t.ref('S2'))) = 2);
+-- NEW attempts after the edit capture the NEW content; later edits again do not alter them
+select t.act_as(t.adm());
+insert into t.refs select 'snq3', public.admin_save_question(t.mcq('Brand new gamma','c1000000-0000-0000-0000-000000000001','published','medium'))::text;
+select public.admin_set_question_status((select array_agg(id) from public.questions where course_id = 'c1000000-0000-0000-0000-000000000001' and id <> t.ref('snq3')::uuid and status = 'published'), 'archived');
+select t.act_as(t.a());
+insert into t.refs select 'S3', (public.start_practice('c1000000-0000-0000-0000-000000000001', 50)->>'id');
+select t.act_super();
+select t.ok('S3 holds only the new question with its snapshot', (select count(*) = 1 and bool_and(snapshot->>'question_text' = 'Brand new gamma' and snapshot->>'difficulty' = 'medium' and snapshot->>'topic' = 'Topic X') from public.practice_attempt_questions where attempt_id = t.ref('S3')::uuid));
+select t.act_as(t.adm());
+select public.admin_save_question(jsonb_build_object('id', t.ref('snq3'), 'question_type','mcq','question_text','Gamma rewritten','explanation','changed','difficulty','hard','topic','changed',
+  'course_id','c1000000-0000-0000-0000-000000000001','status','published','options', jsonb_build_array(jsonb_build_object('label','p','is_correct',true), jsonb_build_object('label','q','is_correct',false))));
+select t.act_as(t.a());
+select t.ok('S3 unchanged after a later edit', position('Brand new gamma' in public.get_practice_attempt(t.ref('S3')::uuid)::text) > 0 and position('Gamma rewritten' in public.get_practice_attempt(t.ref('S3')::uuid)::text) = 0);
+select t.act_super();
+select t.ok('snapshot column is mandatory (cannot be null)', (select is_nullable = 'NO' from information_schema.columns where table_name = 'practice_attempt_questions' and column_name = 'snapshot'));
+select t.act_as(t.a());
+select t.ok('student still sees zero rows of attempt questions directly (snapshot answer key stays private)', (select count(*) from public.practice_attempt_questions) = 0 and (select count(*) from public.practice_attempts) = 0);
+select t.act_super();
 -- deactivated student
 select t.act_as(t.f());
 select t.expect_error('deactivated student cannot start practice', $$select public.start_practice('c1000000-0000-0000-0000-000000000001')$$, '42501');

@@ -221,6 +221,35 @@ with sync_playwright() as p:
     pg.once('dialog', lambda dlg: dlg.accept()); pg.click('#s-remove'); pg.wait_for_timeout(500); chk('per-course rules removed', not any(x['course_id'] == 'c1' for x in dbget(pg)['psettings']))
     pg.select_option('#r-status', 'expired'); pg.wait_for_timeout(400); chk('results filter by status', pg.locator('#r-body tr').count() >= 1)
 
+
+    # ---- historical snapshot: editing/archiving a question never changes past attempts ----
+    dbmut(pg, "d.psettings[0].show_results=true;d.psettings[0].show_answers=true;d.psettings[0].show_explanations=true;d.psettings[0].allow_difficulty_choice=true;d.psettings[0].max_attempts=null;d.psettings[0].max_questions=20;d.psettings[0].duration_minutes=30;d.pattempts.forEach(a=>{if(a.status==='in_progress'){a.status='submitted';a.total=0;a.correct=0;a.score_pct=0;a.passed=false}})")
+    dbmut(pg, "d.questions.filter(q=>q.course_id==='c1'&&q.status!=='published'&&!q.question_text.startsWith('Draft')).forEach(q=>q.status='published')")
+    stu(pg, s1, 's1@t.test'); start(pg, '20'); first_ans = pg.locator('#ex-options input').first; first_ans.check(); pg.wait_for_timeout(300)
+    s1id = dbget(pg)['pattempts'][-1]['id']; pg.once('dialog', lambda dlg: dlg.accept()); pg.click('#ex-submit'); pg.wait_for_selector('#ex-review .ex-rev'); review1 = pg.inner_text('#ex-review'); score1 = pg.inner_text('#ex-summary')
+    snap_text = [x for x in dbget(pg)['paq'] if x['attempt_id'] == s1id][0]['snapshot']['question_text']
+    chk('attempt rows carry a full snapshot (text, explanation, options with correct flag)', all(('explanation' in x['snapshot'] and 'topic' in x['snapshot'] and any(o['is_correct'] for o in x['snapshot']['options'])) for x in dbget(pg)['paq'] if x['attempt_id'] == s1id))
+    pg.goto(BASE + 'cbt.html'); start(pg, '20'); s2id = dbget(pg)['pattempts'][-1]['id']; view2 = pg.inner_text('#ex-qtext') + '|' + pg.inner_text('#ex-options'); q2first = pg.inner_text('#ex-qtext')
+    # admin rewrites EVERYTHING about the question used in both attempts and archives it, through the real admin screen
+    stu(pg, aid, 'admin@t.test', 'admin-questions.html', '#admin-q:not([hidden])'); pg.wait_for_selector('#q-body tr'); pg.fill('#q-search', snap_text[:18]); pg.wait_for_timeout(700)
+    pg.click('#q-body tr button:has-text("Edit")'); pg.wait_for_selector('#q-opts .opt-row'); pg.wait_for_timeout(200)
+    pg.fill('#q-text', 'REWRITTEN by admin after the attempt'); pg.fill('#q-expl', 'REWRITTEN EXPLANATION'); pg.select_option('#q-diff', 'hard'); pg.fill('#q-topic', 'REWRITTEN TOPIC')
+    for i in range(pg.locator('#q-opts .opt-row').count()): pg.locator('#q-opts .opt-row').nth(i).locator('input[type=text]').fill('Changed option %d' % i)
+    pg.locator('#q-opts .opt-row').nth(0).locator('input[type=radio]').check(); pg.select_option('#q-status', 'archived'); pg.click('#q-form button[type=submit]'); pg.wait_for_selector('#list-msg.ok')
+    live = [q for q in dbget(pg)['questions'] if q['question_text'].startswith('REWRITTEN')]
+    chk('admin edit + archive really changed the live question', len(live) == 1 and live[0]['status'] == 'archived')
+    stu(pg, s1, 's1@t.test', 'cbt-exam.html?id=' + s1id, '#ex-result:not([hidden])'); pg.wait_for_selector('#ex-review .ex-rev')
+    chk('submitted attempt: review text is identical after the edit', pg.inner_text('#ex-review') == review1 and 'REWRITTEN' not in pg.inner_text('#ex-review') and 'Changed option' not in pg.inner_text('#ex-review'))
+    chk('submitted attempt: score is identical after the edit', pg.inner_text('#ex-summary') == score1)
+    chk('submitted attempt still shows the original text and explanation', snap_text in pg.inner_text('#ex-review') and 'Explanation: Because' in pg.inner_text('#ex-review'))
+    stu(pg, s1, 's1@t.test', 'cbt-exam.html?id=' + s2id, '#ex-run:not([hidden])'); pg.wait_for_selector('#ex-qtext')
+    chk('in-progress attempt keeps showing the original question and options', pg.inner_text('#ex-qtext') + '|' + pg.inner_text('#ex-options') == view2 and 'REWRITTEN' not in pg.content() and 'Changed option' not in pg.inner_text('#ex-options'))
+    chk('in-progress page still contains no explanation or answer key', 'Because' not in pg.content())
+    pg.locator('#ex-options input').first.check(); pg.wait_for_timeout(300); pg.once('dialog', lambda dlg: dlg.accept()); pg.click('#ex-submit'); pg.wait_for_selector('#ex-review .ex-rev')
+    chk('attempt submitted after the edit is marked against the original answers and reviewed with original text', 'REWRITTEN' not in pg.inner_text('#ex-review') and q2first in pg.inner_text('#ex-review'))
+    snapdb = [x for x in dbget(pg)['paq'] if x['attempt_id'] == s2id]; chk('stored marking consistent with snapshot', all(x['is_correct'] == any(o['id'] == x['selected_option_id'] and o['is_correct'] for o in x['snapshot']['options']) for x in snapdb))
+    pg.goto(BASE + 'cbt.html'); start(pg, '20'); s3id = dbget(pg)['pattempts'][-1]['id']
+    chk('a NEW attempt after the edit does not contain the archived question', not any(x['snapshot']['question_text'].startswith('REWRITTEN') for x in dbget(pg)['paq'] if x['attempt_id'] == s3id))
     chk('no JavaScript errors', not errs, str(errs)); c.close()
 
     # ---- layouts / overflow / screenshots ----

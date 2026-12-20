@@ -119,6 +119,9 @@ create table public.practice_attempt_questions (
   marked_review      boolean not null default false,
   answered_at        timestamptz,
   is_correct         boolean,
+  -- frozen copy of the question exactly as the student received it (text, options + which is correct, explanation, difficulty, topic).
+  -- Reviews and marking read ONLY this, so later admin edits, archiving or option changes never alter a past attempt.
+  snapshot           jsonb not null,
   primary key (attempt_id, question_id)
 );
 create index pa_questions_q_idx on public.practice_attempt_questions (question_id);
@@ -200,7 +203,7 @@ language plpgsql security definer set search_path = '' as $$
 declare t int; c int; a public.practice_attempts;
 begin
   update public.practice_attempt_questions pq
-     set is_correct = coalesce((select o.is_correct from public.question_options o where o.id = pq.selected_option_id and o.question_id = pq.question_id), false)
+     set is_correct = coalesce((select (o->>'is_correct')::boolean from jsonb_array_elements(pq.snapshot->'options') o where (o->>'id')::uuid = pq.selected_option_id limit 1), false)
    where pq.attempt_id = p_id;
   select count(*), count(*) filter (where is_correct) into t, c from public.practice_attempt_questions where attempt_id = p_id;
   select * into a from public.practice_attempts where id = p_id;
@@ -261,11 +264,11 @@ begin
                           'question_count', (select count(*) from public.practice_attempt_questions where attempt_id = a.id));
   if a.status = 'in_progress' then
     -- NO is_correct, NO explanation here
-    select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'position', pq.position, 'type', q.question_type, 'text', q.question_text, 'difficulty', q.difficulty,
+    select coalesce(jsonb_agg(jsonb_build_object('id', pq.question_id, 'position', pq.position, 'type', pq.snapshot->>'question_type', 'text', pq.snapshot->>'question_text', 'difficulty', pq.snapshot->>'difficulty',
              'marked', pq.marked_review, 'selected_option_id', pq.selected_option_id,
-             'options', (select jsonb_agg(jsonb_build_object('id', o.id, 'label', o.label) order by array_position(pq.option_order, o.id))
-                         from public.question_options o where o.id = any (pq.option_order))) order by pq.position), '[]'::jsonb)
-      into qs from public.practice_attempt_questions pq join public.questions q on q.id = pq.question_id where pq.attempt_id = a.id;
+             'options', (select jsonb_agg(jsonb_build_object('id', o->>'id', 'label', o->>'label') order by array_position(pq.option_order, (o->>'id')::uuid))
+                         from jsonb_array_elements(pq.snapshot->'options') o)) order by pq.position), '[]'::jsonb)
+      into qs from public.practice_attempt_questions pq where pq.attempt_id = a.id;
     return r || jsonb_build_object('questions', qs);
   end if;
   if a.show_results then
@@ -274,11 +277,11 @@ begin
     r := r || jsonb_build_object('results_hidden', true, 'submitted_at', a.submitted_at);
   end if;
   if a.show_results and a.show_answers then
-    select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'position', pq.position, 'text', q.question_text, 'is_correct', pq.is_correct, 'selected_option_id', pq.selected_option_id,
-             'explanation', case when a.show_explanations then q.explanation else null end,
-             'options', (select jsonb_agg(jsonb_build_object('id', o.id, 'label', o.label, 'is_correct', o.is_correct) order by array_position(pq.option_order, o.id))
-                         from public.question_options o where o.id = any (pq.option_order))) order by pq.position), '[]'::jsonb)
-      into qs from public.practice_attempt_questions pq join public.questions q on q.id = pq.question_id where pq.attempt_id = a.id;
+    select coalesce(jsonb_agg(jsonb_build_object('id', pq.question_id, 'position', pq.position, 'text', pq.snapshot->>'question_text', 'is_correct', pq.is_correct, 'selected_option_id', pq.selected_option_id,
+             'explanation', case when a.show_explanations then pq.snapshot->>'explanation' else null end,
+             'options', (select jsonb_agg(jsonb_build_object('id', o->>'id', 'label', o->>'label', 'is_correct', (o->>'is_correct')::boolean) order by array_position(pq.option_order, (o->>'id')::uuid))
+                         from jsonb_array_elements(pq.snapshot->'options') o)) order by pq.position), '[]'::jsonb)
+      into qs from public.practice_attempt_questions pq where pq.attempt_id = a.id;
     r := r || jsonb_build_object('review', qs);
   end if;
   return r;
@@ -309,9 +312,12 @@ begin
   insert into public.practice_attempts (student_id, course_id, difficulty, topic, duration_minutes, pass_mark, show_results, show_answers, show_explanations, deadline)
   values (v_uid, p_course, v_diff, v_topic, s.duration_minutes, s.pass_mark, s.show_results, s.show_answers, s.show_explanations, now() + make_interval(mins => s.duration_minutes))
   returning id into v_id;
-  insert into public.practice_attempt_questions (attempt_id, question_id, position, option_order)
+  insert into public.practice_attempt_questions (attempt_id, question_id, position, option_order, snapshot)
   select v_id, e.id, row_number() over (order by random()),
-         (select array_agg(o.id order by random()) from public.question_options o where o.question_id = e.id)
+         (select array_agg(o.id order by random()) from public.question_options o where o.question_id = e.id),
+         (select jsonb_build_object('question_type', q.question_type, 'question_text', q.question_text, 'explanation', q.explanation, 'difficulty', q.difficulty, 'topic', q.topic,
+                   'options', (select jsonb_agg(jsonb_build_object('id', o.id, 'label', o.label, 'is_correct', o.is_correct) order by o.position) from public.question_options o where o.question_id = q.id))
+            from public.questions q where q.id = e.id)
   from (select id from private.eligible_questions(p_course, v_diff, v_topic) as id order by random() limit n) e(id);
   return public.get_practice_attempt(v_id);
 end $$;
