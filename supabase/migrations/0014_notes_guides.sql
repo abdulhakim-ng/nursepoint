@@ -135,3 +135,20 @@ begin
 end $$;
 revoke all on function public.admin_resource_stats(text) from public, anon, authenticated;
 grant execute on function public.admin_resource_stats(text) to authenticated;
+
+-- Book statistics count only real books (lecture notes and study guides have their own statistics above).
+create or replace function public.admin_book_stats() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'not_authorized' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'total',      (select count(*) from public.books where kind = 'book'),
+    'published',  (select count(*) from public.books where kind = 'book' and status = 'published'),
+    'unpublished',(select count(*) from public.books where kind = 'book' and status = 'draft'),
+    'featured',   (select count(*) from public.books where kind = 'book' and featured),
+    'all_departments', (select count(*) from public.books where kind = 'book' and applies_to_all),
+    'by_department', coalesce((select jsonb_agg(jsonb_build_object('name', d.name, 'slug', d.slug,
+        'books', (select count(*) from public.books b where b.kind = 'book' and b.department_id = d.id)) order by d.name)
+      from public.departments d), '[]'::jsonb),
+    'paid_purchases', (select count(*) from public.book_purchases where payment_status = 'successful' and verification_status = 'verified'));
+end $$;

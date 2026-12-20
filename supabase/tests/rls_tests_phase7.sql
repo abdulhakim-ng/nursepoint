@@ -189,6 +189,7 @@ select t.ok('admin reads all guide content', (select count(*)=3 from public.stud
 select t.ok('admin edits guide content', t.affected(format('update public.study_guide_content set summary_notes=%L where book_id=%L','Edited', t.bid(7)))=1);
 select t.ok('admin sets topic + kind on insert', t.affected($$insert into public.books (title,author,kind,topic,applies_to_all) values ('Admin Note','Dr X','lecture_note','Cardiac',true)$$)=1);
 select t.ok('admin stats notes', (public.admin_resource_stats('lecture_note')->>'total')::int=6 and (public.admin_resource_stats('lecture_note')->>'published')::int=4);
+select t.ok('admin_book_stats counts only books', (public.admin_book_stats()->>'total')::int=1);
 select t.ok('admin stats guides', (public.admin_resource_stats('study_guide')->>'total')::int=3);
 select t.ok('admin can unpublish', t.affected(format('update public.books set status=%L where id=%L','draft', t.bid(2)))=1);
 select t.act_as(t.a());
