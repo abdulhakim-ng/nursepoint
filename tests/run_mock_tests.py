@@ -104,7 +104,7 @@ with sync_playwright() as p:
     chk('login: success reaches the student dashboard with real profile data',
         'Amina' in pg.inner_text('#d-welcome') and pg.inner_text('#d-dept') == 'General Nursing' and pg.inner_text('#d-inst') == 'Test School of Nursing'
         and pg.inner_text('#d-prog') == 'ND Nursing' and pg.inner_text('#d-alevel') == 'ND I' and pg.inner_text('#d-phone') == '08012345678' and pg.inner_text('#d-email') == 'amina@example.com' and pg.inner_text('#d-status') == 'Active')
-    chk('dashboard: future sections are marked "Coming soon" and no fake numbers shown', pg.locator('.soon-tag').count() == 7)
+    chk('dashboard: future sections are marked "Coming soon" and no fake numbers shown', pg.locator('.soon-tag').count() == 6)
     pg.reload(); pg.wait_for_selector('#dash:not([hidden])')
     chk('session: survives a page reload', 'Amina' in pg.inner_text('#d-welcome'))
     pg.goto(BASE + 'index.html'); pg.wait_for_timeout(200)

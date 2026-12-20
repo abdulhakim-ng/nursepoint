@@ -212,7 +212,7 @@ with sync_playwright() as p:
     pg.goto(BASE + 'dashboard.html'); pg.wait_for_selector('#dash:not([hidden])'); pg.wait_for_function("document.querySelector('#dc-available').textContent!=='–'")
     chk('student dashboard: real course figures (4 available, 2 enrolled, 1 active, 0 completed, 1 pending)', [pg.inner_text(x) for x in ('#dc-available', '#dc-enrolled', '#dc-active', '#dc-completed', '#dc-pending')] == ['4', '2', '1', '0', '1'], str([pg.inner_text(x) for x in ('#dc-available', '#dc-enrolled', '#dc-active', '#dc-completed', '#dc-pending')]))
     chk('student dashboard: lists enrolled courses with links', pg.locator('#dc-list a').count() == 2 and pg.get_attribute('#dc-list a >> nth=0', 'href').startswith('course.html?id='))
-    chk('student dashboard: existing sections still present (profile, department, edit form, coming-soon cards)', pg.is_visible('#d-name') and pg.is_visible('#d-dept-big') and pg.is_visible('#p-name') and pg.locator('.soon-grid .mod').count() == 7)
+    chk('student dashboard: existing sections still present (profile, department, edit form, coming-soon cards)', pg.is_visible('#d-name') and pg.is_visible('#d-dept-big') and pg.is_visible('#p-name') and pg.locator('.soon-grid .mod').count() == 6)
     # midwifery / community students
     login_token(pg, 'stu2', 'mw@example.com'); pg.goto(BASE + 'my-courses.html'); pg.wait_for_selector('#mc-grid .course-card')
     chk('student MW: sees Midwifery and all-department courses only', sorted(rows_text(pg, '#mc-grid .course-card h3')) == ['Antenatal Care', 'Professional Ethics'], str(rows_text(pg, '#mc-grid .course-card h3')))

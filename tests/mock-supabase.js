@@ -93,6 +93,165 @@
   var COURSE_WRITE = ['code', 'title', 'description', 'department_id', 'applies_to_all', 'level', 'duration_weeks', 'cover_image_path', 'learning_objectives', 'status', 'enrollment_enabled', 'requires_approval', 'programme_id', 'academic_level_id', 'semester_id', 'credit_units'];
 
   /* ---------- Phase 6 emulation of programmes / levels / semesters (mirrors migration 0013; still NOT Supabase) ---------- */
+
+  // ===== Stage 1: CBT practice (mirrors migration 0015) =====
+  var CBT_T = ['questions', 'question_options', 'practice_settings', 'practice_attempts', 'practice_attempt_questions', 'cbt_audit_log'];
+  function cbtInit(d) {
+    d.questions = d.questions || []; d.qopts = d.qopts || []; d.pattempts = d.pattempts || []; d.paq = d.paq || []; d.cbtaudit = d.cbtaudit || [];
+    if (!d.psettings) d.psettings = [{ id: 'ps-global', course_id: null, enabled: true, max_questions: 20, duration_minutes: 30, pass_mark: 50, max_attempts: null, allow_difficulty_choice: true, show_results: true, show_answers: true, show_explanations: true }];
+    return d;
+  }
+  function cbtCfg(d, courseId) { return d.psettings.filter(function (x) { return x.course_id === courseId; })[0] || d.psettings.filter(function (x) { return x.course_id === null; })[0]; }
+  function cbtAudit(d, me, action, entity, id, detail) { d.cbtaudit.push({ id: d.cbtaudit.length + 1, admin_id: me, action: action, entity: entity, entity_id: id, detail: detail || {}, created_at: new Date().toISOString() }); }
+  function cbtEligible(d, me, courseId, diff, topic) {
+    var p = myProfile(d, me); if (!p || p.account_status !== 'active') return [];
+    return d.questions.filter(function (q) {
+      return q.status === 'published' && q.course_id === courseId && (!q.department_id || q.department_id === p.department_id) && (!q.programme_id || q.programme_id === p.programme_id) &&
+        (!q.academic_level_id || q.academic_level_id === p.level_id) && (!q.semester_id || q.semester_id === p.semester_id) && (!diff || q.difficulty === diff) &&
+        (!topic || String(q.topic).toLowerCase() === String(topic).toLowerCase()) && d.qopts.filter(function (o) { return o.question_id === q.id; }).length >= 2;
+    });
+  }
+  function cbtGrade(d, a, status) {
+    var qs = d.paq.filter(function (x) { return x.attempt_id === a.id; });
+    qs.forEach(function (x) { var o = d.qopts.filter(function (y) { return y.id === x.selected_option_id && y.question_id === x.question_id; })[0]; x.is_correct = !!(o && o.is_correct); });
+    var c = qs.filter(function (x) { return x.is_correct; }).length, t = qs.length;
+    a.status = status; a.total = t; a.correct = c; a.score_pct = Math.round(10000 * c / Math.max(t, 1)) / 100; a.passed = a.score_pct >= a.pass_mark; a.submitted_at = status === 'expired' ? a.deadline : new Date().toISOString();
+  }
+  function cbtFinalize(d, a) { if (a && a.status === 'in_progress' && Date.now() >= new Date(a.deadline).getTime()) { cbtGrade(d, a, 'expired'); save(d); } }
+  function cbtShuffle(arr) { var a = arr.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function cbtView(d, a) {
+    var c = d.courses.filter(function (x) { return x.id === a.course_id; })[0] || {};
+    var r = { id: a.id, status: a.status, course: { code: c.code, title: c.title }, started_at: a.started_at, deadline: a.deadline, server_now: new Date().toISOString(), duration_minutes: a.duration_minutes, pass_mark: a.pass_mark, difficulty: a.difficulty, topic: a.topic, question_count: d.paq.filter(function (x) { return x.attempt_id === a.id; }).length };
+    var rows = d.paq.filter(function (x) { return x.attempt_id === a.id; }).sort(function (x, y) { return x.position - y.position; });
+    if (a.status === 'in_progress') {
+      r.questions = rows.map(function (pq) { var q = d.questions.filter(function (x) { return x.id === pq.question_id; })[0];
+        return { id: q.id, position: pq.position, type: q.question_type, text: q.question_text, difficulty: q.difficulty, marked: pq.marked_review, selected_option_id: pq.selected_option_id,
+          options: pq.option_order.map(function (oid) { var o = d.qopts.filter(function (y) { return y.id === oid; })[0]; return o && { id: o.id, label: o.label }; }).filter(Boolean) }; });
+      return r;
+    }
+    if (a.show_results) { r.total = a.total; r.correct = a.correct; r.incorrect = a.total - a.correct; r.score_pct = a.score_pct; r.passed = a.passed; r.submitted_at = a.submitted_at; } else { r.results_hidden = true; r.submitted_at = a.submitted_at; }
+    if (a.show_results && a.show_answers) r.review = rows.map(function (pq) { var q = d.questions.filter(function (x) { return x.id === pq.question_id; })[0];
+      return { id: q.id, position: pq.position, text: q.question_text, is_correct: pq.is_correct, selected_option_id: pq.selected_option_id, explanation: a.show_explanations ? q.explanation : null,
+        options: pq.option_order.map(function (oid) { var o = d.qopts.filter(function (y) { return y.id === oid; })[0]; return o && { id: o.id, label: o.label, is_correct: o.is_correct }; }).filter(Boolean) }; });
+    return r;
+  }
+  function cbtRpc(name, args, d, me, er) {
+    if (['practice_catalog', 'get_practice_attempt', 'start_practice', 'save_practice_answer', 'clear_practice_answer', 'submit_practice', 'my_practice_history', 'admin_save_question', 'admin_set_question_status', 'admin_delete_question', 'admin_cbt_stats'].indexOf(name) < 0) return null;
+    cbtInit(d); var adm = isAdmin(d), ap = activeStudent(d, me), nf = function () { return er('42501', 'not_authorized', 403); };
+    if (name.indexOf('admin_') === 0) {
+      if (!adm) return nf();
+      if (name === 'admin_cbt_stats') { var cs = function (f) { return d.pattempts.filter(f).length; }; var done = d.pattempts.filter(function (a) { return a.status !== 'in_progress'; });
+        return { data: { questions: d.questions.length, published: d.questions.filter(function (q) { return q.status === 'published'; }).length, draft: d.questions.filter(function (q) { return q.status === 'draft'; }).length, archived: d.questions.filter(function (q) { return q.status === 'archived'; }).length,
+          attempts: d.pattempts.length, completed: done.length, passed: cs(function (a) { return a.passed; }), average_score: done.length ? Math.round(10 * done.reduce(function (t, a) { return t + a.score_pct; }, 0) / done.length) / 10 : 0 }, error: null }; }
+      if (name === 'admin_delete_question') {
+        if (d.paq.some(function (x) { return x.question_id === args.p_id; })) return er('23503', 'question_in_use', 409);
+        var qi = d.questions.filter(function (q) { return q.id === args.p_id; })[0]; if (!qi) return er('P0002', 'question_not_found', 404);
+        d.questions = d.questions.filter(function (q) { return q !== qi; }); d.qopts = d.qopts.filter(function (o) { return o.question_id !== args.p_id; }); cbtAudit(d, me, 'question_deleted', 'question', args.p_id); save(d); return { data: null, error: null };
+      }
+      if (name === 'admin_set_question_status') {
+        if (['draft', 'published', 'archived'].indexOf(args.p_status) < 0) return er('22023', 'invalid_status');
+        var sel = d.questions.filter(function (q) { return args.p_ids.indexOf(q.id) > -1; });
+        if (args.p_status === 'published' && sel.some(function (q) { var os = d.qopts.filter(function (o) { return o.question_id === q.id; }); return !q.course_id || os.length < 2 || os.filter(function (o) { return o.is_correct; }).length !== 1; })) return er('23514', 'question_not_ready');
+        sel.forEach(function (q) { q.status = args.p_status; }); cbtAudit(d, me, 'question_status', 'question', null, { status: args.p_status, count: sel.length }); save(d); return { data: sel.length, error: null };
+      }
+      // admin_save_question
+      var p = args.p || {}, type = p.question_type || 'mcq', st = p.status || 'draft', opts = p.options || [], course = p.course_id || null, dept = p.department_id || null;
+      if (['mcq', 'true_false'].indexOf(type) < 0) return er('22023', 'invalid_type');
+      if (['draft', 'published', 'archived'].indexOf(st) < 0) return er('22023', 'invalid_status');
+      if (type === 'true_false' && opts.length !== 2) return er('22023', 'true_false_needs_two_options');
+      if (opts.length < 2 || opts.length > 6) return er('22023', 'options_2_to_6');
+      if (opts.filter(function (o) { return o.is_correct; }).length !== 1) return er('22023', 'exactly_one_correct');
+      if (opts.some(function (o) { return !String(o.label || '').trim(); })) return er('22023', 'empty_option');
+      if (['easy', 'medium', 'hard'].indexOf(p.difficulty || 'medium') < 0) return er('23514', 'q_difficulty');
+      var text = String(p.question_text || '').trim(); if (text.length < 5 || text.length > 2000) return er('23514', 'q_text_len');
+      var cr = course && d.courses.filter(function (c) { return c.id === course; })[0]; if (course && !cr) return er('P0002', 'course_not_found', 404);
+      if (cr && !dept && !cr.applies_to_all) dept = cr.department_id;
+      if (st === 'published' && !course) return er('23514', 'publish_needs_course');
+      var row = p.id && d.questions.filter(function (q) { return q.id === p.id; })[0]; if (p.id && !row) return er('P0002', 'question_not_found', 404);
+      if (!row) { d.n++; row = { id: 'q-' + d.n, created_by: me, created_at: new Date().toISOString() }; d.questions.push(row); }
+      Object.assign(row, { question_type: type, question_text: text, explanation: p.explanation || '', difficulty: p.difficulty || 'medium', topic: String(p.topic || '').trim(), course_id: course, department_id: dept, programme_id: p.programme_id || null, academic_level_id: p.academic_level_id || null, semester_id: p.semester_id || null, status: st, updated_at: new Date().toISOString() });
+      var keep = []; opts.forEach(function (o, i) { var ex = o.id && d.qopts.filter(function (x) { return x.id === o.id && x.question_id === row.id; })[0];
+        if (ex) { ex.label = String(o.label).trim(); ex.is_correct = !!o.is_correct; ex.position = i + 1; keep.push(ex.id); } else { d.n++; var no = { id: 'o-' + d.n, question_id: row.id, label: String(o.label).trim(), is_correct: !!o.is_correct, position: i + 1 }; d.qopts.push(no); keep.push(no.id); } });
+      d.qopts = d.qopts.filter(function (o) { return o.question_id !== row.id || keep.indexOf(o.id) > -1; });
+      cbtAudit(d, me, p.id ? 'question_updated' : 'question_created', 'question', row.id, { status: st }); save(d); return { data: row.id, error: null };
+    }
+    if (!me || !ap) return nf();
+    if (name === 'practice_catalog') {
+      var out = d.courses.filter(function (c) { return c.status === 'published' && visibleCourse(d, c, me, false); }).map(function (c) {
+        var el = cbtEligible(d, me, c.id, null, null); if (!el.length) return null; var cfg = cbtCfg(d, c.id), mine = d.pattempts.filter(function (a) { return a.student_id === me && a.course_id === c.id; });
+        var open = mine.filter(function (a) { return a.status === 'in_progress' && Date.now() < new Date(a.deadline).getTime(); })[0];
+        var topics = []; el.forEach(function (q) { if (q.topic && topics.indexOf(q.topic) < 0) topics.push(q.topic); });
+        return { course_id: c.id, code: c.code, title: c.title, question_count: el.length, easy: el.filter(function (q) { return q.difficulty === 'easy'; }).length, medium: el.filter(function (q) { return q.difficulty === 'medium'; }).length, hard: el.filter(function (q) { return q.difficulty === 'hard'; }).length, topics: topics, attempts_used: mine.length, open_attempt: open ? open.id : null,
+          rules: { enabled: cfg.enabled, max_questions: cfg.max_questions, duration_minutes: cfg.duration_minutes, pass_mark: cfg.pass_mark, max_attempts: cfg.max_attempts, allow_difficulty_choice: cfg.allow_difficulty_choice, show_results: cfg.show_results } };
+      }).filter(Boolean).sort(function (a, b) { return a.title > b.title ? 1 : -1; });
+      return { data: out, error: null };
+    }
+    if (name === 'my_practice_history') {
+      d.pattempts.forEach(function (a) { if (a.student_id === me) cbtFinalize(d, a); });
+      return { data: d.pattempts.filter(function (a) { return a.student_id === me; }).sort(function (a, b) { return a.started_at < b.started_at ? 1 : -1; }).slice(0, 50).map(function (a) { var c = d.courses.filter(function (x) { return x.id === a.course_id; })[0] || {};
+        return { id: a.id, course: c.code + ' - ' + c.title, started_at: a.started_at, status: a.status, total: a.total, correct: a.show_results ? a.correct : null, score_pct: a.show_results ? a.score_pct : null, passed: a.show_results ? a.passed : null }; }), error: null };
+    }
+    if (name === 'start_practice') {
+      var c2 = d.courses.filter(function (x) { return x.id === args.p_course && x.status === 'published'; })[0]; if (!c2 || !visibleCourse(d, c2, me, false)) return er('42501', 'course_not_available', 403);
+      var cfg2 = cbtCfg(d, args.p_course); if (!cfg2.enabled) return er('55000', 'practice_disabled', 409);
+      d.pattempts.forEach(function (a) { if (a.student_id === me && a.course_id === args.p_course) cbtFinalize(d, a); });
+      var open2 = d.pattempts.filter(function (a) { return a.student_id === me && a.course_id === args.p_course && a.status === 'in_progress'; })[0];
+      if (open2) return { data: Object.assign(cbtView(d, open2), { resumed: true }), error: null };
+      var used = d.pattempts.filter(function (a) { return a.student_id === me && a.course_id === args.p_course; }).length;
+      if (cfg2.max_attempts != null && used >= cfg2.max_attempts) return er('55000', 'attempt_limit_reached', 409);
+      var n = Math.min(args.p_count == null ? cfg2.max_questions : args.p_count, cfg2.max_questions); if (n < 1) return er('22023', 'invalid_count');
+      var diff = cfg2.allow_difficulty_choice && ['easy', 'medium', 'hard'].indexOf(args.p_difficulty) > -1 ? args.p_difficulty : null, topic = String(args.p_topic || '').trim() || null;
+      var el2 = cbtEligible(d, me, args.p_course, diff, topic); if (!el2.length) return er('P0002', 'no_questions', 404);
+      d.n++; var a2 = { id: 'pa-' + d.n, student_id: me, course_id: args.p_course, difficulty: diff, topic: topic, duration_minutes: cfg2.duration_minutes, pass_mark: cfg2.pass_mark, show_results: cfg2.show_results, show_answers: cfg2.show_answers, show_explanations: cfg2.show_explanations, started_at: new Date().toISOString(), deadline: new Date(Date.now() + cfg2.duration_minutes * 60000).toISOString(), submitted_at: null, status: 'in_progress', total: null, correct: null, score_pct: null, passed: null };
+      d.pattempts.push(a2); cbtShuffle(el2).slice(0, n).forEach(function (q, i) { d.paq.push({ attempt_id: a2.id, question_id: q.id, position: i + 1, option_order: cbtShuffle(d.qopts.filter(function (o) { return o.question_id === q.id; }).map(function (o) { return o.id; })), selected_option_id: null, marked_review: false, answered_at: null, is_correct: null }); });
+      save(d); return { data: cbtView(d, a2), error: null };
+    }
+    var a = d.pattempts.filter(function (x) { return x.id === args.p_id || x.id === args.p_attempt; })[0]; if (a && a.student_id !== me) a = null;
+    if (a) cbtFinalize(d, a); if (!a) return er('P0002', 'attempt_not_found', 404);
+    if (name === 'get_practice_attempt') return { data: cbtView(d, a), error: null };
+    if (name === 'submit_practice') { if (a.status === 'in_progress') { cbtGrade(d, a, 'submitted'); save(d); } return { data: cbtView(d, a), error: null }; }
+    // save / clear
+    if (a.status !== 'in_progress') return { data: { ok: false, closed: true, status: a.status }, error: null };
+    var pq = d.paq.filter(function (x) { return x.attempt_id === a.id && x.question_id === args.p_question; })[0]; if (!pq) return er('22023', 'question_not_in_attempt');
+    if (name === 'clear_practice_answer') { pq.selected_option_id = null; pq.answered_at = null; save(d); return { data: { ok: true }, error: null }; }
+    if (args.p_option && pq.option_order.indexOf(args.p_option) < 0) return er('22023', 'invalid_option');
+    if (args.p_option) { pq.selected_option_id = args.p_option; pq.answered_at = new Date().toISOString(); }
+    if (args.p_marked != null) pq.marked_review = !!args.p_marked;
+    save(d); return { data: { ok: true, server_now: new Date().toISOString(), deadline: a.deadline }, error: null };
+  }
+  function cbtRun(self, d, me, adm) {
+    cbtInit(d); var t = self.t, denied = { data: null, error: err('42501', 'permission denied for table ' + t, 403) };
+    var key = { questions: 'questions', question_options: 'qopts', practice_settings: 'psettings', practice_attempts: 'pattempts', practice_attempt_questions: 'paq', cbt_audit_log: 'cbtaudit' }[t];
+    if (!me) return denied;
+    if (self.op !== 'select') {
+      if (t !== 'practice_settings') return denied;
+      if (!adm) { if (self.op === 'insert' || self.op === 'upsert') return denied; return { data: [], error: null }; }
+      if (self.op === 'insert') { var row = Object.assign({ enabled: true, max_questions: 20, duration_minutes: 30, pass_mark: 50, max_attempts: null, allow_difficulty_choice: true, show_results: true, show_answers: true, show_explanations: true }, self.payload);
+        if (!row.course_id) return { data: null, error: err('42501', 'new row violates row-level security policy', 403) }; if (d.psettings.some(function (x) { return x.course_id === row.course_id; })) return { data: null, error: err('23505', 'duplicate key') };
+        d.n++; row.id = 'ps-' + d.n; if (!(row.max_questions >= 1 && row.max_questions <= 200 && row.duration_minutes >= 1 && row.duration_minutes <= 300 && row.pass_mark >= 1 && row.pass_mark <= 100 && (row.max_attempts == null || row.max_attempts >= 1))) return { data: null, error: err('23514', 'check constraint violated') };
+        d.psettings.push(row); cbtAudit(d, me, 'settings_saved', 'practice_settings', row.id); save(d); return { data: self.ret ? [row] : null, error: null }; }
+      var tgt = d.psettings.slice(); self.f.forEach(function (x) { tgt = tgt.filter(function (r) { return r[x[0]] === x[1]; }); });
+      if (self.op === 'delete') { tgt = tgt.filter(function (r) { return r.course_id; }); d.psettings = d.psettings.filter(function (r) { return tgt.indexOf(r) < 0; }); save(d); return { data: self.ret ? tgt : null, error: null }; }
+      var pl = self.payload; if (('max_questions' in pl && !(pl.max_questions >= 1 && pl.max_questions <= 200)) || ('duration_minutes' in pl && !(pl.duration_minutes >= 1 && pl.duration_minutes <= 300)) || ('pass_mark' in pl && !(pl.pass_mark >= 1 && pl.pass_mark <= 100)) || ('max_attempts' in pl && pl.max_attempts != null && !(pl.max_attempts >= 1))) return { data: null, error: err('23514', 'check constraint violated') };
+      tgt.forEach(function (r) { Object.assign(r, pl); cbtAudit(d, me, 'settings_saved', 'practice_settings', r.id); }); save(d); return { data: self.ret ? tgt.map(function (x) { return Object.assign({}, x); }) : null, error: null };
+    }
+    var rows = adm ? d[key].slice() : [];
+    self.f.forEach(function (x) { rows = rows.filter(function (r) { return (x[0] === 'kind' ? (r.kind || 'book') : r[x[0]]) === x[1]; }); });
+    self.inf.forEach(function (x) { rows = rows.filter(function (r) { return x[1].indexOf(r[x[0]]) > -1; }); });
+    if (self.or_) { var terms = self.or_.split(',').map(function (x) { var m = /^([a-z_]+)\.ilike\.%(.*)%$/.exec(x); return m && [m[1], m[2].toLowerCase()]; }).filter(Boolean); rows = rows.filter(function (r) { return terms.some(function (tm) { return String(r[tm[0]] || '').toLowerCase().indexOf(tm[1]) > -1; }); }); }
+    if (self.ord) { var c = self.ord[0], asc = self.ord[1]; rows = rows.slice().sort(function (a, b) { return (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (asc ? 1 : -1); }); }
+    var total = rows.length; if (self.rng) rows = rows.slice(self.rng[0], self.rng[1] + 1); if (self.lim != null) rows = rows.slice(0, self.lim);
+    if (self.head) return { data: null, count: total, error: null };
+    var cols = self.cols || '*';
+    var outRows = rows.map(function (r) { var o = Object.assign({}, r);
+      if (t === 'practice_attempts') { if (/profiles\(/.test(cols)) { var pr = myProfile(d, r.student_id); o.profiles = pr ? { full_name: pr.full_name, email: pr.email } : null; } if (/courses\(/.test(cols)) { var cc = d.courses.filter(function (x) { return x.id === r.course_id; })[0]; o.courses = cc ? { code: cc.code, title: cc.title } : null; } }
+      if (t === 'questions' && /courses\(/.test(cols)) { var cq = d.courses.filter(function (x) { return x.id === r.course_id; })[0]; o.courses = cq ? { code: cq.code, title: cq.title } : null; }
+      if (t === 'questions' && /question_options\(/.test(cols)) o.question_options = d.qopts.filter(function (x) { return x.question_id === r.id; }).sort(function (a, b) { return a.position - b.position; }).map(function (x) { return Object.assign({}, x); });
+      return o; });
+    var out = { count: self.cnt ? total : null, error: null };
+    if (self.one) out.data = outRows[0] || null; else out.data = outRows; return out;
+  }
+
   var P6T = ['programmes', 'academic_levels', 'semesters', 'programme_attachments', 'academic_audit_log'];
   function seed6(d) {
     if (d.programmes) return d;
@@ -133,7 +292,7 @@
     if (!me) return denied;
     if (t === 'academic_audit_log' && self.op !== 'select') return denied;
     var rows = adm ? d[key].slice() : [];
-    self.f.forEach(function (x) { rows = rows.filter(function (r) { if (x[0] === 'books.kind') { var bb = d.books.filter(function (y) { return y.id === r.book_id; })[0]; return bb && bb.kind === x[1]; } return (x[0] === 'kind' ? (r.kind || 'book') : r[x[0]]) === x[1]; }); });
+    self.f.forEach(function (x) { rows = rows.filter(function (r) { if (x[0] === 'books.kind') { var bb = d.books.filter(function (y) { return y.id === r.book_id; })[0]; return bb && (bb.kind || 'book') === x[1]; } return (x[0] === 'kind' ? (r.kind || 'book') : r[x[0]]) === x[1]; }); });
     if (self.op === 'insert') {
       if (!adm) return { data: null, error: err('42501', 'new row violates row-level security policy for table "' + t + '"', 403) };
       var row = Object.assign({}, self.payload); d.n++; row.id = 'p6-' + d.n;
@@ -325,7 +484,7 @@
       d.books.push(row); save(d); rows = [row]; written = true;
     }
     if (!written) {
-      self.f.forEach(function (x) { rows = rows.filter(function (r) { return r[x[0]] === x[1]; }); });
+      self.f.forEach(function (x) { rows = rows.filter(function (r) { if (x[0] === 'books.kind') { var bb = d.books.filter(function (y) { return y.id === r.book_id; })[0]; return !!bb && (bb.kind || 'book') === x[1]; } return (x[0] === 'kind' ? (r.kind || 'book') : r[x[0]]) === x[1]; }); });
       self.inf.forEach(function (x) { rows = rows.filter(function (r) { return x[1].indexOf(r[x[0]]) > -1; }); });
       if (self.or_) { var conds = self.or_.split(',').map(function (c) { var p = c.split('.'); return { col: p[0], pat: p.slice(2).join('.') }; });
         rows = rows.filter(function (r) { return conds.some(function (c) { var re = new RegExp('^' + c.pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$', 'i'); return re.test(String(r[c.col] || '')); }); }); }
@@ -373,6 +532,7 @@
     var d = ensure(db()), me = uid(), adm = isAdmin(d), t = this.t, self = this;
     var denied = { data: null, error: err('42501', 'permission denied for table ' + t, 403) };
     if (P6T.indexOf(t) > -1) return p6Run(this, ensure(d), me, adm);
+    if (CBT_T.indexOf(t) > -1) return cbtRun(this, ensure(d), me, adm);
     if (t === 'books' || t === 'book_access' || t === 'book_purchases' || t === 'reading_history' || t === 'study_guide_content' || t === 'resource_bookmarks') return bookRun(this, d, me, adm);
     var rows, written = null;
     if (t === 'departments') { if (this.op !== 'select') return denied; rows = d.depts.filter(function (x) { return x.is_active || adm; }); }
@@ -397,7 +557,7 @@
     else if (t === 'payment_settings' || t === 'refunds') { if (this.op !== 'select') return denied; rows = adm ? d[t].slice() : []; }
     else return denied;
     if (!written) {
-      this.f.forEach(function (x) { rows = rows.filter(function (r) { return r[x[0]] === x[1]; }); });
+      this.f.forEach(function (x) { rows = rows.filter(function (r) { return (x[0] === 'kind' ? (r.kind || 'book') : r[x[0]]) === x[1]; }); });
       this.inf.forEach(function (x) { rows = rows.filter(function (r) { return x[1].indexOf(r[x[0]]) > -1; }); });
       if (this.or_) {
         var conds = this.or_.split(',').map(function (c) { var p = c.split('.'); return { col: p[0], pat: p.slice(2).join('.') }; });
@@ -594,6 +754,7 @@
       var ap = activeStudent(d, me), prof = me && myProfile(d, me), nowIso = new Date().toISOString();
       function er(code, m, st) { return { data: null, error: err(code, m, st || 400) }; }
       var p6 = placementRpc(name, args || {}, d, me, er); if (p6) return p6;
+      var cb = cbtRpc(name, args || {}, d, me, er); if (cb) return cb;
       if (name === 'enroll_in_course') {
         if (!me || !ap) return er('42501', 'not_authorized', 403);
         var c = d.courses.filter(function (x) { return x.id === args.p_course_id && x.status === 'published'; })[0];
