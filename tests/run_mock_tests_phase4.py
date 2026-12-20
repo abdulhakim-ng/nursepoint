@@ -158,7 +158,7 @@ with sync_playwright() as p:
     pg.fill('#b-year', ''); pg.set_input_files('#b-pdf', {'name': 'notes.txt', 'mimeType': 'text/plain', 'buffer': b'hello'}); chk('admin: a non-PDF file is refused', 'PDF' in pg.inner_text('#b-pdf-err'))
     pg.set_input_files('#b-pdf', {'name': 'huge.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-' + b'0' * (26 * 1024 * 1024)}); chk('admin: a PDF larger than 25 MB is refused', '25 MB' in pg.inner_text('#b-pdf-err'))
     pg.set_input_files('#b-pdf', {'name': 'fake.pdf', 'mimeType': 'application/pdf', 'buffer': b'not really a pdf'}); pg.select_option('#b-status', 'draft'); pg.click('#book-form button[type=submit]')
-    s = toast(pg, '#book-form .form-status'); chk('admin: a fake PDF (wrong file signature) is rejected and no half-created book remains', 'not a PDF' in s and len(dbget(pg)['books']) == 5, s)
+    pg.wait_for_function("!document.querySelector('#book-form .form-status').textContent.startsWith('Saving')"); s = toast(pg, '#book-form .form-status'); chk('admin: a fake PDF (wrong file signature) is rejected and no half-created book remains', 'not a PDF' in s and len(dbget(pg)['books']) == 5, s)
     pg.set_input_files('#b-pdf', []); pg.select_option('#b-status', 'published'); pg.click('#book-form button[type=submit]')
     chk('admin: cannot publish a book without a PDF', 'Upload the PDF' in pg.inner_text('#b-pdf-err') and len(dbget(pg)['books']) == 5)
     pg.select_option('#b-status', 'draft'); pg.fill('#b-isbn', '978-1-234-56789-7'); pg.click('#book-form button[type=submit]')

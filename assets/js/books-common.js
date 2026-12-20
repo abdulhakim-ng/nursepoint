@@ -51,18 +51,23 @@
     return box;
   };
   /* Catalogue card (same look as the approved Phase 1 card). */
-  NP.bookCard = function (b, access) {
+  NP.KIND_LABEL = { book: 'book', lecture_note: 'lecture note', study_guide: 'study guide' };
+  NP.readUrl = function (b) { return (b.kind === 'study_guide' ? 'guide.html?id=' : 'reader.html?id=') + encodeURIComponent(b.id); };
+  NP.listUrl = function (kind) { return kind === 'lecture_note' ? 'lecture-notes.html' : kind === 'study_guide' ? 'study-guides.html' : 'books.html'; };
+  NP.bookCard = function (b, access, bm) {
     var a = NP.el('article', null, 'book-card');
     a.appendChild(NP.cover(b));
     a.appendChild(NP.el('h3', b.title)); a.appendChild(NP.el('p', b.author, 'book-meta'));
     a.appendChild(NP.el('span', NP.bookDept(b), 'badge ' + (b.applies_to_all ? 'all' : (b.departments && b.departments.slug) || '')));
     if (b.subject) a.appendChild(NP.el('p', b.subject, 'book-meta'));
+    if (b.topic) a.appendChild(NP.el('p', 'Topic: ' + b.topic, 'book-meta'));
     if (b.description) a.appendChild(NP.el('p', b.description.length > 140 ? b.description.slice(0, 137) + '…' : b.description, 'book-desc'));
     var pr = NP.el('p', null, 'price');
     pr.appendChild(document.createTextNode('Read online: ' + NP.productPrice(b, 'read_online'))); pr.appendChild(document.createElement('br'));
     pr.appendChild(document.createTextNode('Download: ' + NP.productPrice(b, 'download'))); a.appendChild(pr);
     var act = NP.el('div', null, 'book-actions'), l = NP.el('a', 'View details', 'btn btn-sm read'); l.href = 'book.html?id=' + encodeURIComponent(b.id); act.appendChild(l);
-    if (access && NP.canUse(b, access, 'read_online')) { var r = NP.el('a', 'Read', 'btn btn-sm dl'); r.href = 'reader.html?id=' + encodeURIComponent(b.id); act.appendChild(r); }
+    if (access && NP.canUse(b, access, 'read_online')) { var r = NP.el('a', 'Read', 'btn btn-sm dl'); r.href = NP.readUrl(b); act.appendChild(r); }
+    if (bm) { var k = NP.el('button', bm.has(b.id) ? '★ Bookmarked' : '☆ Bookmark', 'btn btn-sm btn-outline bm'); k.type = 'button'; k.setAttribute('aria-pressed', bm.has(b.id) ? 'true' : 'false'); k.setAttribute('aria-label', 'Bookmark ' + b.title); k.addEventListener('click', function () { bm.toggle(b, k); }); act.appendChild(k); }
     a.appendChild(act); return a;
   };
   /* Student/admin guard for pages that must work for any logged-in person allowed to read books. */
@@ -78,5 +83,5 @@
     if (q.data.account_status !== 'active') { await sb.auth.signOut(); NP.flash('This account has been deactivated. Please contact the academy.', 'error'); location.replace('login.html'); return null; }
     return { sb: sb, user: u, profile: q.data, admin: false };
   };
-  NP.BOOK_COLS = 'id,title,author,description,table_of_contents,department_id,applies_to_all,subject,publication_year,isbn,read_enabled,read_price,download_enabled,download_price,cover_image_path,pdf_size_bytes,status,featured,published_at,created_at,updated_at,departments(name,slug)';
+  NP.BOOK_COLS = 'id,title,author,description,table_of_contents,department_id,applies_to_all,subject,publication_year,isbn,read_enabled,read_price,download_enabled,download_price,cover_image_path,pdf_size_bytes,status,featured,published_at,created_at,updated_at,topic,kind,programme_id,academic_level_id,semester_id,course_id,departments(name,slug)';
 })();

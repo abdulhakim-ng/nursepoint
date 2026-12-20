@@ -4,20 +4,21 @@
   'use strict';
   var H = window.NP_AUTH_HANDLERS = window.NP_AUTH_HANDLERS || {};
   var NP = window.NP, $ = NP.$, el = NP.el, sb = null, bySlug = {}, page = 0, PAGE = 15, total = 0, timer = null;
-  var editing = null, coverFile = null, removeCover = false, pdfFile = null, MAXPDF = 25 * 1024 * 1024;
+  var KIND = 'book', NOUN = 'book', NOUNS = 'books', acctx = null, editing = null, coverFile = null, removeCover = false, pdfFile = null, MAXPDF = 25 * 1024 * 1024;
   function msg(id, text, kind) { var s = $('#' + id); s.textContent = text; s.className = 'form-status show' + (kind === 'ok' ? ' ok' : ' err'); }
+  function isGuide() { return KIND === 'study_guide'; }
   function pill(b) { return NP.pill(NP.BOOK_STATUS[b.status], b.status); }
   function uuid() { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2); }
 
   async function loadBooks() {
     var term = $('#b-search').value.replace(/[%,()*\\"'`]/g, '').trim(), dept = $('#b-dept-f').value, st = $('#b-status-f').value;
-    var q = sb.from('books').select(NP.BOOK_COLS, { count: 'exact' }).order('updated_at', { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
+    var q = sb.from('books').select(NP.BOOK_COLS, { count: 'exact' }).eq('kind', KIND).order('updated_at', { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
     if (dept === 'all') q = q.eq('applies_to_all', true); else if (dept) q = q.eq('department_id', dept);
     if (st) q = q.eq('status', st);
-    if (term) q = q.or('title.ilike.%' + term + '%,author.ilike.%' + term + '%');
+    if (term) q = q.or('title.ilike.%' + term + '%,author.ilike.%' + term + '%,topic.ilike.%' + term + '%');
     var r = await q, body = $('#b-body'); body.textContent = '';
-    if (r.error) { $('#b-count').textContent = 'Could not load books.'; return; }
-    total = r.count || 0; $('#b-count').textContent = total + (total === 1 ? ' book' : ' books'); $('#b-empty').hidden = r.data.length > 0;
+    if (r.error) { $('#b-count').textContent = 'Could not load ' + NOUNS + '.'; return; }
+    total = r.count || 0; $('#b-count').textContent = total + ' ' + (total === 1 ? NOUN : NOUNS); $('#b-empty').hidden = r.data.length > 0;
     r.data.forEach(function (b) {
       var tr = el('tr'), t = el('td'); t.setAttribute('data-label', 'Title'); t.appendChild(el('strong', b.title)); if (b.featured) t.appendChild(el('span', ' ★ Featured', 'hint')); tr.appendChild(t);
       [['Author', b.author], ['Department', NP.bookDept(b)], ['Read online', NP.productPrice(b, 'read_online')], ['Download', NP.productPrice(b, 'download')]].forEach(function (x) { var td = el('td', x[1]); td.setAttribute('data-label', x[0]); tr.appendChild(td); });
@@ -34,7 +35,7 @@
   async function setField(b, patch, btn, word) {
     btn.disabled = true; var r = await sb.from('books').update(patch).eq('id', b.id).select('id'); btn.disabled = false;
     if (r.error || !r.data || !r.data.length) {
-      var why = r.error && r.error.code === '23514' ? 'A book needs an uploaded PDF and at least one of Read Online / Download turned on before it can be published.' : NP.bookError(r.error);
+      var why = r.error && r.error.code === '23514' ? 'A ' + NOUN + ' needs ' + (isGuide() ? 'its online content and ' : 'an uploaded PDF and ') + 'at least one of Read Online / Download turned on before it can be published.' : NP.bookError(r.error);
       msg('list-msg', 'The change could not be saved. ' + why, 'err'); return;
     }
     msg('list-msg', '"' + b.title + '" is now ' + word, 'ok'); loadBooks(); loadStats();
@@ -46,9 +47,11 @@
   }
   function showForm(b) {
     editing = b || null; coverFile = null; removeCover = false; pdfFile = null;
-    $('#form-view').hidden = false; $('#list-view').hidden = true; $('#form-title').textContent = b ? 'Edit book' : 'Add a new book';
+    $('#form-view').hidden = false; $('#list-view').hidden = true; $('#form-title').textContent = b ? 'Edit ' + NOUN : 'Add a new ' + NOUN;
     $('#b-title').value = b ? b.title : ''; $('#b-author').value = b ? b.author : ''; $('#b-dept').value = b ? (b.applies_to_all ? 'all' : (b.departments ? b.departments.slug : '')) : '';
     $('#b-subject').value = b ? b.subject : ''; $('#b-year').value = b && b.publication_year ? b.publication_year : ''; $('#b-isbn').value = b && b.isbn ? b.isbn : '';
+    $('#b-topic').value = b ? b.topic : ''; $('#b-course').value = b && b.course_id ? b.course_id : ''; setAcademic(b);
+    if (isGuide()) loadGuide(b);
     $('#b-desc').value = b ? b.description : ''; $('#b-toc').value = b ? b.table_of_contents : '';
     $('#b-read-on').checked = b ? b.read_enabled : true; $('#b-read-price').value = b ? Number(b.read_price) : 0;
     $('#b-dl-on').checked = b ? b.download_enabled : true; $('#b-dl-price').value = b ? Number(b.download_price) : 0; syncPrices();
@@ -59,6 +62,20 @@
     ['b-title', 'b-author', 'b-dept', 'b-year', 'b-isbn', 'b-read-price', 'b-dl-price', 'b-pdf', 'b-cover'].forEach(function (id) { var e = $('#' + id + '-err'); if (e) e.textContent = ''; });
     if (b) loadAccess(); window.scrollTo(0, 0); $('#b-title').focus();
   }
+  function setAcademic(b) {
+    if (!acctx) return;
+    $('#b-prog').value = b && b.programme_id ? b.programme_id : ''; $('#b-prog').dispatchEvent(new Event('change'));
+    if (b && b.academic_level_id) { $('#b-alevel').value = b.academic_level_id; $('#b-alevel').dispatchEvent(new Event('change')); }
+    if (b && b.semester_id) $('#b-sem').value = b.semester_id;
+  }
+  var GF = { learning_objectives: 'g-obj', key_concepts: 'g-concepts', definitions: 'g-defs', summary_notes: 'g-summary', revision_points: 'g-revision', practice_questions: 'g-questions', recommended_reading: 'g-reading' };
+  async function loadGuide(b) {
+    Object.keys(GF).forEach(function (k) { $('#' + GF[k]).value = ''; });
+    if (!b) return;
+    var r = await sb.from('study_guide_content').select('*').eq('book_id', b.id).maybeSingle();
+    if (r.data) Object.keys(GF).forEach(function (k) { $('#' + GF[k]).value = r.data[k] || ''; });
+  }
+  function guideRow(id) { var o = { book_id: id }; Object.keys(GF).forEach(function (k) { o[k] = $('#' + GF[k]).value.trim(); }); return o; }
   function price(id, errId, on) {
     if (!on) return 0; var v = $('#' + id).value.trim().replace(/,/g, '');
     if (!/^\d+(\.\d{1,2})?$/.test(v) || Number(v) > 10000000) { $('#' + errId).textContent = 'Enter a price like 500 or 1500.50 (0 means free).'; $('#' + id).focus(); return null; }
@@ -83,7 +100,10 @@
     var rp = price('b-read-price', 'b-read-price-err', rOn); if (rp === null) return; var dp = price('b-dl-price', 'b-dl-price-err', dOn); if (dp === null) return;
     var wantStatus = $('#b-status').value;
     if (wantStatus === 'published' && !rOn && !dOn) { msg('list-msg', '', 'ok'); NP.setStatus(form, 'Turn on Read Online or Download (or both) before publishing.', 'error'); return; }
-    if (wantStatus === 'published' && !pdfFile && !(editing && editing.pdf_size_bytes)) { fe('b-pdf', 'Upload the PDF before publishing.'); return; }
+    var hasPdf = !!(pdfFile || (editing && editing.pdf_size_bytes));
+    if (wantStatus === 'published' && !hasPdf && !isGuide()) { fe('b-pdf', 'Upload the PDF before publishing.'); return; }
+    if (isGuide() && !hasPdf && dOn) { fe('b-dl-price', 'Download needs a PDF. Upload one or turn Download off.'); return; }
+    if (isGuide() && wantStatus === 'published' && !$('#g-summary').value.trim() && !$('#g-concepts').value.trim() && !$('#g-obj').value.trim()) { NP.setStatus(form, 'Write some study guide content (objectives, key concepts or summary) before publishing.', 'error'); return; }
     var btn = $('button[type=submit]', form); btn.disabled = true; NP.setStatus(form, 'Saving… large PDFs can take a minute.', 'ok');
     var oldCover = editing ? editing.cover_image_path : null, newCover = oldCover, uploadedCover = null, newId = null;
     try {
@@ -94,14 +114,17 @@
     } catch (e) { btn.disabled = false; NP.setStatus(form, e.message === 'cover_big' ? 'The cover is still too large after shrinking. Choose a smaller picture.' : 'The cover picture could not be uploaded. Use a JPG, PNG or WebP picture.', 'error'); return; }
     var payload = { title: $('#b-title').value.trim(), author: $('#b-author').value.trim(), description: $('#b-desc').value.trim(), table_of_contents: $('#b-toc').value.trim(),
       department_id: all ? null : bySlug[slug].id, applies_to_all: all, subject: $('#b-subject').value.trim(), publication_year: yrN, isbn: isbn || null,
-      read_enabled: rOn, read_price: rp, download_enabled: dOn, download_price: dp, cover_image_path: newCover, featured: $('#b-featured').checked };
+      read_enabled: rOn, read_price: rp, download_enabled: dOn, download_price: dp, cover_image_path: newCover, featured: $('#b-featured').checked, topic: $('#b-topic').value.trim(), course_id: $('#b-course').value || null,
+      programme_id: null, academic_level_id: null, semester_id: null };
+    if (acctx && !all) { var av = acctx.value(); payload.programme_id = av.programme_id; payload.academic_level_id = av.level_id; payload.semester_id = av.semester_id; }
     var bookId = editing ? editing.id : null, saved = null, fail = null;
     try {
       if (!editing) {                                                       // new book: create as draft first (the PDF path needs its id)
-        var ir = await sb.from('books').insert(Object.assign({}, payload, { status: 'draft' })).select(NP.BOOK_COLS);
+        var ir = await sb.from('books').insert(Object.assign({}, payload, { status: 'draft', kind: KIND })).select(NP.BOOK_COLS);
         if (ir.error || !ir.data || !ir.data.length) { fail = ir.error || new Error('insert'); throw fail; }
         bookId = ir.data[0].id; newId = bookId; saved = ir.data[0];
       }
+      if (isGuide()) { var gr = await sb.from('study_guide_content').upsert(guideRow(bookId)).select('book_id'); if (gr.error) { fail = gr.error; throw fail; } }
       var patch = editing ? Object.assign({}, payload, { status: wantStatus }) : { status: wantStatus };
       if (pdfFile) { await putPdf(bookId, pdfFile); patch.pdf_size_bytes = pdfFile.size; }
       if (editing || wantStatus !== 'draft' || pdfFile) {
@@ -114,24 +137,24 @@
       if (newId) await sb.from('books').delete().eq('id', newId);            // do not leave a half-created book behind
       var t = e && e.message === 'notpdf' ? 'That file is not a PDF.' : e && e.message === 'upload' ? 'The PDF could not be uploaded. Check that it is smaller than 25 MB and try again.' :
         e && e.code === '23505' ? 'That ISBN is already used by another book.' :
-        e && e.code === '23514' ? 'One of the values is not valid, or the book cannot be published yet (it needs a PDF and Read Online or Download turned on). Title and author need at least 2 characters.' : NP.bookError(e);
-      NP.setStatus(form, 'The book could not be saved. ' + t, 'error'); return;
+        e && e.code === '23514' ? 'One of the values is not valid, or it cannot be published yet (it needs ' + (isGuide() ? 'content' : 'a PDF') + ' and Read Online or Download turned on). Title and author need at least 2 characters.' : NP.bookError(e);
+      NP.setStatus(form, 'The ' + NOUN + ' could not be saved. ' + t, 'error'); return;
     }
     btn.disabled = false; if (oldCover && oldCover !== newCover) sb.storage.from('book-covers').remove([oldCover]);
-    showList(); msg('list-msg', 'Book "' + saved.title + '" saved (' + NP.BOOK_STATUS[saved.status].toLowerCase() + ').', 'ok'); loadBooks(); loadStats();
+    showList(); msg('list-msg', 'Saved: "' + saved.title + '" saved (' + NP.BOOK_STATUS[saved.status].toLowerCase() + ').', 'ok'); loadBooks(); loadStats();
   };
   async function del() {
     if (!editing) return;
     if (!window.confirm('Delete "' + editing.title + '" and its files permanently? This cannot be undone. (To hide it but keep it, use Unpublish.)')) return;
     var r = await sb.from('books').delete().eq('id', editing.id).select('id');
-    if (r.error) { NP.setStatus($('#book-form'), r.error.code === '23503' ? 'This book has purchase or access records, so it cannot be deleted. Unpublish it instead.' : 'The book could not be deleted. ' + NP.bookError(r.error), 'error'); return; }
-    if (!r.data || !r.data.length) { NP.setStatus($('#book-form'), 'The book could not be deleted.', 'error'); return; }
+    if (r.error) { NP.setStatus($('#book-form'), r.error.code === '23503' ? 'This ' + NOUN + ' has purchase or access records, so it cannot be deleted. Unpublish it instead.' : 'The ' + NOUN + ' could not be deleted. ' + NP.bookError(r.error), 'error'); return; }
+    if (!r.data || !r.data.length) { NP.setStatus($('#book-form'), 'The ' + NOUN + ' could not be deleted.', 'error'); return; }
     sb.storage.from('book-files').remove([editing.id + '/read.pdf', editing.id + '/download.pdf']);
     if (editing.cover_image_path) sb.storage.from('book-covers').remove([editing.cover_image_path]);
-    var t = editing.title; showList(); msg('list-msg', 'Book "' + t + '" was deleted.', 'ok'); loadBooks(); loadStats();
+    var t = editing.title; showList(); msg('list-msg', '"' + t + '" was deleted.', 'ok'); loadBooks(); loadStats();
   }
   async function loadStats() {
-    var r = await sb.rpc('admin_book_stats'), s = r.data;
+    var r = KIND === 'book' ? await sb.rpc('admin_book_stats') : await sb.rpc('admin_resource_stats', { p_kind: KIND }), s = r.data;
     ['total', 'published', 'unpublished', 'featured'].forEach(function (k) { $('#bs-' + k).textContent = s ? s[k] : '?'; });
   }
   /* ---- manual access (admin grants/revokes Read Online or Download for one student; recorded as an admin action, not a payment) ---- */
@@ -160,12 +183,16 @@
     s.textContent = 'Access revoked.'; s.className = 'form-status show ok'; loadAccess();
   }
   document.addEventListener('DOMContentLoaded', async function () {
-    var m = $('#guard-msg');
+    var m = $('#guard-msg'); KIND = ($('#admin-books').getAttribute('data-kind')) || 'book'; NOUN = { book: 'book', lecture_note: 'lecture note', study_guide: 'study guide' }[KIND]; NOUNS = NOUN + 's';
     try {
       var g = await NP.adminGuard(m); if (!g) return; sb = g.sb;
       var dr = await sb.from('departments').select('id,name,slug').order('name');
       (dr.data || []).forEach(function (d) { bySlug[d.slug] = d; var o = el('option', d.name); o.value = d.id; $('#b-dept-f').appendChild(o); });
-      m.hidden = true; $('#admin-books').hidden = false; $('#ad-welcome').textContent = 'Book management';
+      var cr = await sb.from('courses').select('id,code,title').order('title'); (cr.data || []).forEach(function (c) { var o = el('option', (c.code ? c.code + ' - ' : '') + c.title); o.value = c.id; $('#b-course').appendChild(o); });
+      var cat = NP.academic ? await NP.academic.load(sb) : null;
+      if (cat) { acctx = NP.academic.bind({ cat: cat, dept: function () { return $('#b-dept').value; }, prog: $('#b-prog'), level: $('#b-alevel'), sem: $('#b-sem'), note: $('#b-acad-note'), optional: true }); $('#b-dept').addEventListener('change', function () { acctx.refresh(); }); }
+      else NP.academic && NP.academic.hideAll({ prog: $('#b-prog'), level: $('#b-alevel'), sem: $('#b-sem') });
+      m.hidden = true; $('#admin-books').hidden = false; $('#ad-welcome').textContent = { book: 'Book management', lecture_note: 'Lecture notes management', study_guide: 'Study guides management' }[KIND];
       await loadStats(); await loadBooks();
       $('#b-search').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { page = 0; loadBooks(); }, 300); });
       ['b-dept-f', 'b-status-f'].forEach(function (id) { $('#' + id).addEventListener('change', function () { page = 0; loadBooks(); }); });

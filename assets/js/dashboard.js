@@ -62,7 +62,7 @@
   async function bookSummary(sb) {
     var note = $('#db-note');
     try {
-      var b = await sb.from('books').select('id', { count: 'exact', head: true }), a = await sb.from('book_access').select('id', { count: 'exact', head: true }).eq('status', 'active');
+      var b = await sb.from('books').select('id', { count: 'exact', head: true }).eq('kind', 'book'), a = await sb.from('book_access').select('id,books!inner(kind)', { count: 'exact', head: true }).eq('status', 'active').eq('books.kind', 'book');
       if (b.error || a.error) { note.textContent = 'Book information is not available yet.'; note.hidden = false; return; }
       t('db-available', b.count); t('db-access', a.count);
     } catch (e) { note.textContent = 'Book information could not be loaded.'; note.hidden = false; }

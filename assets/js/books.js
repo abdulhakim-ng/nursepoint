@@ -26,7 +26,7 @@
     var prob = NP.configProblem(), c = NP.client(), u = !prob && c ? await NP.currentUser() : null, msg = $('#featured-msg');
     track.textContent = '';
     if (!u) { if (msg) { msg.textContent = 'Log in or register to see the books available for your department.'; msg.hidden = false; } return; }
-    var r = await c.from('books').select(NP.BOOK_COLS).eq('featured', true).order('updated_at', { ascending: false }).limit(10), acc = await NP.loadAccess(c);
+    var r = await c.from('books').select(NP.BOOK_COLS).eq('kind', 'book').eq('featured', true).order('updated_at', { ascending: false }).limit(10), acc = await NP.loadAccess(c);
     if (r.error || !r.data || !r.data.length) { if (msg) { msg.textContent = r.error ? 'Books could not be loaded right now.' : 'No featured books yet.'; msg.hidden = false; } return; }
     if (msg) msg.hidden = true; r.data.forEach(function (b) { track.appendChild(NP.bookCard(b, acc)); });
     track.dispatchEvent(new Event('scroll'));
@@ -37,7 +37,7 @@
     var m = $('#guard-msg'), p = new URLSearchParams(location.search), pd = p.get('dept');
     try {
       var g = await NP.readerGuard(m, 'books.html'); if (!g) return; sb = g.sb;
-      var r = await sb.from('books').select(NP.BOOK_COLS).order('title', { ascending: true });
+      var r = await sb.from('books').select(NP.BOOK_COLS).eq('kind', 'book').order('title', { ascending: true });
       if (r.error) { m.textContent = 'Books could not be loaded. Please refresh the page.'; return; }
       all = r.data || []; access = await NP.loadAccess(sb);
       m.hidden = true; $('#store').hidden = false; fillSubjects();
