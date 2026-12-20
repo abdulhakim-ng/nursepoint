@@ -1,0 +1,2 @@
+Local PostgreSQL (NOT Supabase) - Phase 7 suite rls_tests_phase7.sql: 67 passed, 0 failed.
+Regression suites 0001-0013: 79, 95, 106, 168, 93 passed, 0 failed.

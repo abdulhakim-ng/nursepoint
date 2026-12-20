@@ -133,7 +133,7 @@
     if (!me) return denied;
     if (t === 'academic_audit_log' && self.op !== 'select') return denied;
     var rows = adm ? d[key].slice() : [];
-    self.f.forEach(function (x) { rows = rows.filter(function (r) { return r[x[0]] === x[1]; }); });
+    self.f.forEach(function (x) { rows = rows.filter(function (r) { if (x[0] === 'books.kind') { var bb = d.books.filter(function (y) { return y.id === r.book_id; })[0]; return bb && bb.kind === x[1]; } return (x[0] === 'kind' ? (r.kind || 'book') : r[x[0]]) === x[1]; }); });
     if (self.op === 'insert') {
       if (!adm) return { data: null, error: err('42501', 'new row violates row-level security policy for table "' + t + '"', 403) };
       var row = Object.assign({}, self.payload); d.n++; row.id = 'p6-' + d.n;
@@ -216,7 +216,7 @@
     }
     return null;
   }
-  function ensure(d) { d.payment_settings = d.payment_settings || [{ id: true, fee_mode: 'customer', fee_percent: 0.015, fee_flat: 100, fee_flat_waived_below: 2500, fee_cap: 2000, currency: 'NGN', payments_enabled: false, live_mode_approved: false }]; d.refunds = d.refunds || []; d.pay_audit = d.pay_audit || []; d.pay_events = d.pay_events || []; d.fn_calls = d.fn_calls || []; d.paystack_outcome = d.paystack_outcome || {}; d.courses = d.courses || []; d.enrollments = d.enrollments || []; d.storage = d.storage || []; d.books = d.books || []; d.book_access = d.book_access || []; d.book_purchases = d.book_purchases || []; d.reading_history = d.reading_history || []; return seed6(d); }
+  function ensure(d) { d.payment_settings = d.payment_settings || [{ id: true, fee_mode: 'customer', fee_percent: 0.015, fee_flat: 100, fee_flat_waived_below: 2500, fee_cap: 2000, currency: 'NGN', payments_enabled: false, live_mode_approved: false }]; d.refunds = d.refunds || []; d.pay_audit = d.pay_audit || []; d.pay_events = d.pay_events || []; d.fn_calls = d.fn_calls || []; d.paystack_outcome = d.paystack_outcome || {}; d.courses = d.courses || []; d.enrollments = d.enrollments || []; d.storage = d.storage || []; d.books = d.books || []; d.book_access = d.book_access || []; d.book_purchases = d.book_purchases || []; d.reading_history = d.reading_history || []; d.sgc = d.sgc || []; d.bookmarks = d.bookmarks || []; return seed6(d); }
   function myProfile(d, me) { return d.profiles.filter(function (p) { return p.id === me; })[0]; }
   function activeStudent(d, me) { var p = me && myProfile(d, me); return !!p && p.account_status === 'active'; }
   function visibleCourse(d, c, me, adm) {
@@ -252,7 +252,7 @@
   }
 
   /* ---------- Phase 4 emulation of books / access / purchases / reading history / private PDFs (mirrors migrations 0009-0011; still NOT Supabase) ---------- */
-  var BOOK_WRITE = ['title', 'author', 'description', 'table_of_contents', 'department_id', 'applies_to_all', 'subject', 'publication_year', 'isbn', 'read_enabled', 'read_price', 'download_enabled', 'download_price', 'cover_image_path', 'pdf_size_bytes', 'status', 'featured'];
+  var BOOK_WRITE = ['title', 'author', 'description', 'table_of_contents', 'department_id', 'applies_to_all', 'subject', 'publication_year', 'isbn', 'read_enabled', 'read_price', 'download_enabled', 'download_price', 'cover_image_path', 'pdf_size_bytes', 'status', 'featured', 'kind', 'topic', 'programme_id', 'academic_level_id', 'semester_id', 'course_id'];
   function bookVisible(d, b, me, adm) { if (adm) return true; var p = activeStudent(d, me) && myProfile(d, me); return !!p && b.status === 'published' && (b.applies_to_all || b.department_id === p.department_id); }
   function entitled(d, me, bookId, type) { return d.book_access.some(function (a) { return a.book_id === bookId && a.student_id === me && a.access_type === type && a.status === 'active' && (!a.expires_at || new Date(a.expires_at) > new Date()); }); }
   function accessAllowed(d, me, bookId, mode) {
@@ -276,7 +276,13 @@
     if (['draft', 'published'].indexOf(row.status) < 0) return err('23514', 'books_status_allowed');
     if (row.pdf_size_bytes != null && !(row.pdf_size_bytes >= 1 && row.pdf_size_bytes <= 26214400)) return err('23514', 'books_pdf_size');
     if (row.cover_image_path != null && !/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\.(jpg|jpeg|png|webp)$/.test(row.cover_image_path)) return err('23514', 'books_cover_path');
-    if (row.status === 'published' && !(row.pdf_size_bytes != null && (row.read_enabled || row.download_enabled))) return err('23514', 'books_publish_ready');
+    if (['book', 'lecture_note', 'study_guide'].indexOf(row.kind) < 0) return err('23514', 'books_kind_allowed');
+    row.topic = String(row.topic || '').trim(); if (row.topic.length > 120) return err('23514', 'books_topic_len');
+    if (row.status === 'published' && !((row.pdf_size_bytes != null || row.kind === 'study_guide') && (row.read_enabled || row.download_enabled))) return err('23514', 'books_publish_ready');
+    if (row.kind === 'study_guide' && row.status === 'published' && row.pdf_size_bytes == null) {
+      if (row.download_enabled) return err('23514', 'guide_no_pdf_download');
+      if (!selfId || !d.sgc.some(function (c) { return c.book_id === selfId; })) return err('23514', 'guide_needs_content');
+    }
     if (row.isbn && d.books.some(function (b) { return b.id !== selfId && b.isbn === row.isbn; })) return err('23505', 'duplicate key value violates unique constraint "books_isbn_key"');
     return null;
   }
@@ -287,21 +293,33 @@
       var b = d.books.filter(function (x) { return x.id === r.book_id; })[0];
       o.books = b && bookVisible(d, b, me, adm) ? (function () { var x = { id: b.id, title: b.title, author: b.author, cover_image_path: b.cover_image_path, applies_to_all: b.applies_to_all, department_id: b.department_id }; var dd = d.depts.filter(function (y) { return y.id === b.department_id; })[0]; x.departments = dd ? { name: dd.name, slug: dd.slug } : null; return x; })() : null;
     }
+    if ((t === 'reading_history' || t === 'resource_bookmarks') && /books\(/.test(cols)) { var bq = d.books.filter(function (x) { return x.id === r.book_id; })[0]; o.books = bq && bookVisible(d, bq, me, adm) ? { id: bq.id, title: bq.title, kind: bq.kind } : null; }
     if (t === 'book_access' && /profiles\(/.test(cols)) { var p = myProfile(d, r.student_id); o.profiles = p && adm ? { full_name: p.full_name, email: p.email } : null; }
     return o;
   }
   function bookRun(self, d, me, adm) {
     var t = self.t, denied = { data: null, error: err('42501', 'permission denied for table ' + t, 403) }, rows;
     if (!me) return denied;
-    if (t === 'books') rows = d.books.filter(function (b) { return bookVisible(d, b, me, adm); });
+    if (t === 'study_guide_content') {
+      if (self.op === 'select') rows = d.sgc.filter(function (c) { return accessAllowed(d, me, c.book_id, 'read_online'); });
+      else {
+        if (!adm) return { data: null, error: err('42501', 'new row violates row-level security policy for table "study_guide_content"', 403) };
+        var bk = d.books.filter(function (x) { return x.id === self.payload.book_id; })[0]; if (!bk || bk.kind !== 'study_guide') return { data: null, error: err('23514', 'not_a_study_guide') };
+        var ex = d.sgc.filter(function (c) { return c.book_id === self.payload.book_id; })[0]; if (!ex) { ex = {}; d.sgc.push(ex); } Object.assign(ex, self.payload, { updated_at: new Date().toISOString() }); save(d);
+        return { data: self.ret ? [Object.assign({}, ex)] : null, error: null };
+      }
+    }
+    else if (t === 'resource_bookmarks') { if (self.op !== 'select') return denied; rows = d.bookmarks.filter(function (x) { return x.student_id === me; }); }
+    else if (t === 'books') rows = d.books.filter(function (b) { return bookVisible(d, b, me, adm); });
     else if (t === 'book_access') { if (self.op !== 'select') return denied; rows = d.book_access.filter(function (a) { return adm || a.student_id === me; }); }
     else if (t === 'book_purchases') { if (self.op !== 'select') return denied; rows = d.book_purchases.filter(function (a) { return adm || a.student_id === me; }); }
     else { if (self.op !== 'select') return denied; rows = d.reading_history.filter(function (a) { return a.student_id === me; }); }
+    if (self.op === 'upsert' && t !== 'study_guide_content') return denied;
     var written = false, now = new Date().toISOString();
     if (t === 'books' && self.op === 'insert') {
       if (!adm) return { data: null, error: err('42501', 'new row violates row-level security policy for table "books"', 403) };
       if (Object.keys(self.payload).some(function (k) { return BOOK_WRITE.indexOf(k) < 0; })) return denied;
-      var row = Object.assign({ description: '', table_of_contents: '', department_id: null, applies_to_all: false, subject: '', publication_year: null, isbn: null, read_enabled: true, read_price: 0, download_enabled: true, download_price: 0, cover_image_path: null, pdf_size_bytes: null, status: 'draft', featured: false }, self.payload);
+      var row = Object.assign({ kind: 'book', topic: '', programme_id: null, academic_level_id: null, semester_id: null, course_id: null, description: '', table_of_contents: '', department_id: null, applies_to_all: false, subject: '', publication_year: null, isbn: null, read_enabled: true, read_price: 0, download_enabled: true, download_price: 0, cover_image_path: null, pdf_size_bytes: null, status: 'draft', featured: false }, self.payload);
       var ce = bookCheck(d, row, null); if (ce) return { data: null, error: ce };
       d.n++; row.id = '30000000-0000-4000-8000-' + String(1e11 + d.n).slice(1); row.created_by = me; row.created_at = now; row.updated_at = now; row.published_at = row.status === 'published' ? now : null; row.pdf_updated_at = row.pdf_size_bytes ? now : null;
       d.books.push(row); save(d); rows = [row]; written = true;
@@ -313,9 +331,10 @@
         rows = rows.filter(function (r) { return conds.some(function (c) { var re = new RegExp('^' + c.pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$', 'i'); return re.test(String(r[c.col] || '')); }); }); }
     }
     if (self.op === 'update') {
-      if (t !== 'books') return denied; if (!adm) rows = [];
+      if (t !== 'books') return denied; if (!adm && self.payload.kind !== undefined) return denied; if (!adm) rows = [];
       if (Object.keys(self.payload).some(function (k) { return BOOK_WRITE.indexOf(k) < 0; })) return denied;
-      for (var k = 0; k < rows.length; k++) { var m = Object.assign({}, rows[k], self.payload), ce2 = bookCheck(d, m, rows[k].id); if (ce2) return { data: null, error: ce2 };
+      for (var k = 0; k < rows.length; k++) { if (self.payload.kind !== undefined && self.payload.kind !== rows[k].kind) return { data: null, error: err('55000', 'kind_immutable', 409) };
+        var m = Object.assign({}, rows[k], self.payload), ce2 = bookCheck(d, m, rows[k].id); if (ce2) return { data: null, error: ce2 };
         m.updated_at = now; if (m.status === 'published' && !m.published_at) m.published_at = now; if (m.pdf_size_bytes !== rows[k].pdf_size_bytes) m.pdf_updated_at = m.pdf_size_bytes ? now : null; Object.assign(rows[k], m); }
       save(d); if (!self.ret) return { data: null, error: null };
     }
@@ -346,6 +365,7 @@
   Q.prototype.maybeSingle = function () { this.one = 'maybe'; return this; };
   Q.prototype.single = function () { this.one = 'single'; return this; };
   Q.prototype.update = function (p) { this.op = 'update'; this.payload = p; return this; };
+  Q.prototype.upsert = function (p) { this.op = 'upsert'; this.payload = p; return this; };
   Q.prototype.insert = function (p) { this.op = 'insert'; this.payload = p; return this; };
   Q.prototype.delete = function () { this.op = 'delete'; return this; };
   Q.prototype.then = function (res, rej) { return Promise.resolve(this.run()).then(res, rej); };
@@ -353,7 +373,7 @@
     var d = ensure(db()), me = uid(), adm = isAdmin(d), t = this.t, self = this;
     var denied = { data: null, error: err('42501', 'permission denied for table ' + t, 403) };
     if (P6T.indexOf(t) > -1) return p6Run(this, ensure(d), me, adm);
-    if (t === 'books' || t === 'book_access' || t === 'book_purchases' || t === 'reading_history') return bookRun(this, d, me, adm);
+    if (t === 'books' || t === 'book_access' || t === 'book_purchases' || t === 'reading_history' || t === 'study_guide_content' || t === 'resource_bookmarks') return bookRun(this, d, me, adm);
     var rows, written = null;
     if (t === 'departments') { if (this.op !== 'select') return denied; rows = d.depts.filter(function (x) { return x.is_active || adm; }); }
     else if (!me) return denied;
@@ -627,10 +647,28 @@
         var ac2 = st && d.book_access.filter(function (x) { return x.student_id === st.id && x.book_id === args.p_book_id && x.access_type === args.p_type; })[0];
         if (!ac2) return er('P0002', 'access_not_found', 404); ac2.status = 'revoked'; save(d); return { data: Object.assign({}, ac2), error: null };
       }
+      if (name === 'toggle_resource_bookmark') {
+        if (!me || !ap) return er('42501', 'not_authorized', 403);
+        var ex2 = d.bookmarks.filter(function (x) { return x.student_id === me && x.book_id === args.p_book_id; })[0];
+        if (ex2) { d.bookmarks = d.bookmarks.filter(function (x) { return x !== ex2; }); save(d); return { data: false, error: null }; }
+        var tb = d.books.filter(function (x) { return x.id === args.p_book_id; })[0]; if (!tb || !bookVisible(d, tb, me, false)) return er('42501', 'not_available', 403);
+        d.bookmarks.push({ student_id: me, book_id: args.p_book_id, created_at: nowIso }); save(d); return { data: true, error: null };
+      }
+      if (name === 'record_guide_view') {
+        if (!me || !ap) return er('42501', 'not_authorized', 403);
+        if (!accessAllowed(d, me, args.p_book_id, 'read_online')) return er('42501', 'no_access', 403);
+        var hv = d.reading_history.filter(function (x) { return x.student_id === me && x.book_id === args.p_book_id; })[0];
+        if (!hv) { hv = { id: 'h' + (++d.n), student_id: me, book_id: args.p_book_id, last_page: 1 }; d.reading_history.push(hv); } hv.last_read_at = nowIso; save(d); return { data: null, error: null };
+      }
+      if (name === 'admin_resource_stats') {
+        if (!isAdmin(d)) return er('42501', 'not_authorized', 403);
+        var kc = function (f) { return d.books.filter(function (x) { return x.kind === args.p_kind && f(x); }).length; };
+        return { data: { total: kc(function () { return true; }), published: kc(function (x) { return x.status === 'published'; }), unpublished: kc(function (x) { return x.status === 'draft'; }), featured: kc(function (x) { return x.featured; }) }, error: null };
+      }
       if (name === 'admin_book_stats') {
         if (!isAdmin(d)) return er('42501', 'not_authorized', 403);
-        var bc = function (f) { return d.books.filter(f).length; };
-        return { data: { total: d.books.length, published: bc(function (x) { return x.status === 'published'; }), unpublished: bc(function (x) { return x.status === 'draft'; }), featured: bc(function (x) { return x.featured; }), all_departments: bc(function (x) { return x.applies_to_all; }),
+        var bc = function (f) { return d.books.filter(function (x) { return (x.kind || 'book') === 'book' && f(x); }).length; };
+        return { data: { total: bc(function () { return true; }), published: bc(function (x) { return x.status === 'published'; }), unpublished: bc(function (x) { return x.status === 'draft'; }), featured: bc(function (x) { return x.featured; }), all_departments: bc(function (x) { return x.applies_to_all; }),
           by_department: d.depts.map(function (dp) { return { name: dp.name, slug: dp.slug, books: bc(function (x) { return x.department_id === dp.id; }) }; }), paid_purchases: d.book_purchases.filter(function (p) { return p.payment_status === 'successful' && p.verification_status === 'verified'; }).length }, error: null };
       }
       var pr2 = payRpc(d, me, name, args, isAdmin(d)); if (pr2) { if (!pr2.error) save(d); return pr2; }

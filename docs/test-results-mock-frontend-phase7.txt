@@ -1,0 +1,86 @@
+PASS notes page: anonymous visitor is sent to log in
+PASS student sees own-department notes + shared only (no MW, no draft, no book, no guide)
+PASS notes cards show topic
+PASS count label
+PASS search by topic
+PASS search by title
+PASS no match shows empty state
+PASS filter by course
+PASS filter by academic level
+PASS filter by semester (matching)
+PASS filter by semester (other)
+PASS filter: shared with all departments
+PASS free note card offers Read; paid note card does not
+PASS free note Read link goes to the PDF reader
+PASS bookstore filter: books.html shows only books
+PASS bookmark saved for the student only
+PASS bookmarked-only filter
+PASS bookmark can be removed
+PASS free note details: Read online + Download both offered
+PASS free note details: back link goes to lecture notes
+PASS paid note: shows Buy for both products, no Read/Download buttons
+PASS paid note Buy link uses the existing checkout (Paystack) flow
+PASS shared note with download disabled: download not available
+PASS other department note is not visible to the student
+PASS draft note is not visible to the student
+PASS after a verified Read Online purchase: Read online is offered but Download is still a purchase
+PASS guides list: own department guides only
+PASS free guide Read link opens the guide page
+PASS free guide: all content sections displayed
+PASS guide objectives rendered as a list
+PASS guide has no Download (no PDF)
+PASS recently viewed recorded
+PASS guide bookmark saved
+PASS paid guide without payment: content NOT shown
+PASS paid guide view not recorded
+PASS paid guide after verified purchase: content shown
+PASS dashboard: recently viewed lists the guides opened
+PASS dashboard: bookmarks listed
+PASS dashboard: book counter counts only books
+PASS midwifery student sees MW + shared notes only
+PASS other student has no bookmarks
+PASS other department guide: not found for the student
+PASS student cannot create a note
+PASS student cannot change kind
+PASS student cannot write guide content
+PASS student cannot write bookmarks directly
+PASS student can bookmark an item in own department... (s2 cannot see GN note)
+PASS student cannot call resource stats
+PASS no JS errors on student pages
+PASS student redirected away from admin notes
+PASS admin notes lists notes only
+PASS admin notes stats count notes only
+PASS admin nav has Lecture Notes and Study Guides
+PASS admin search by topic
+PASS admin filter by status
+PASS note cannot be published without a PDF
+PASS note created with kind, topic, course, academic fields, published
+PASS note PDF stored privately (read + download copies)
+PASS edit form loads topic and course
+PASS access settings saved (paid read-only)
+PASS unpublish works
+PASS feature works
+PASS delete cancelled keeps the note
+PASS delete confirmed removes the note
+PASS admin guides lists guides only
+PASS guide cannot be published without content
+PASS guide with Download on but no PDF is rejected
+PASS guide saved online-only with content, kind study_guide, shared with all
+PASS edit guide loads content
+PASS shared guide visible to a student of another department
+PASS admin books page still shows only books and book stats
+PASS no JS errors on admin pages
+PASS layout 360px: no horizontal scroll on Phase 7 pages
+PASS layout 360px: no JS errors
+PASS layout 390px: no horizontal scroll on Phase 7 pages
+PASS layout 390px: no JS errors
+PASS layout 430px: no horizontal scroll on Phase 7 pages
+PASS layout 430px: no JS errors
+PASS layout 768px: no horizontal scroll on Phase 7 pages
+PASS layout 768px: no JS errors
+PASS layout 1024px: no horizontal scroll on Phase 7 pages
+PASS layout 1024px: no JS errors
+PASS layout 1440px: no horizontal scroll on Phase 7 pages
+PASS layout 1440px: no JS errors
+
+84 passed, 0 failed, 84 total (MOCKED Supabase; NOT real Supabase)

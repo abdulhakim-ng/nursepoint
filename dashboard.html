@@ -43,6 +43,11 @@
 <section class="card" aria-labelledby="db-h"><div class="note" id="db-note" hidden></div>
 <div class="stats"><div class="stat"><strong id="db-available">–</strong><span>Books available to me</span></div><div class="stat"><strong id="db-access">–</strong><span>Books with purchased or granted access</span></div></div>
 <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn btn-green" href="books.html"><svg class="ic " aria-hidden="true"><use href="#i-book"/></svg> Browse books</a><a class="btn btn-navy" href="my-books.html"><svg class="ic " aria-hidden="true"><use href="#i-file"/></svg> My Books</a></div></section>
+<h3 class="sec-title" id="lib-h">My library</h3>
+<section class="card" aria-labelledby="lib-h"><div class="note" id="lib-note" hidden></div>
+<div class="dash-grid"><div><h4 style="margin:4px 0 6px;color:var(--navy)">Recently viewed</h4><ul class="obj-list" id="lib-recent" style="list-style:none;padding:0"></ul><p class="hint" id="lib-recent-empty" hidden>Nothing viewed yet.</p></div>
+<div><h4 style="margin:4px 0 6px;color:var(--navy)">Bookmarks</h4><ul class="obj-list" id="lib-marks" style="list-style:none;padding:0"></ul><p class="hint" id="lib-marks-empty" hidden>No bookmarks yet.</p></div></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><a class="btn btn-green" href="lecture-notes.html"><svg class="ic " aria-hidden="true"><use href="#i-file"/></svg> Lecture Notes</a><a class="btn btn-navy" href="study-guides.html"><svg class="ic " aria-hidden="true"><use href="#i-book"/></svg> Study Guides</a></div></section>
 <h3 class="sec-title" id="dp-h">My Payments</h3>
 <section class="card" aria-labelledby="dp-h"><div class="note" id="dp-note" hidden></div>
 <table class="tbl" id="dp-table" aria-label="Latest payments" hidden><thead><tr><th scope="col">Date</th><th scope="col">Book</th><th scope="col">Type</th><th scope="col">Amount paid</th><th scope="col">Payment</th><th scope="col">Access</th></tr></thead><tbody id="dp-body"></tbody></table>
@@ -65,5 +70,5 @@
 <script src="assets/js/auth.js"></script>
 <script src="assets/js/books-data.js"></script>
 <script src="assets/js/main.js"></script>
-<script src="assets/js/academic-common.js"></script><script src="assets/js/courses-common.js"></script><script src="assets/js/books-common.js"></script><script src="assets/js/payments-common.js"></script><script src="assets/js/dashboard.js"></script>
+<script src="assets/js/academic-common.js"></script><script src="assets/js/courses-common.js"></script><script src="assets/js/books-common.js"></script><script src="assets/js/payments-common.js"></script><script src="assets/js/dashboard.js"></script><script src="assets/js/dashboard-library.js"></script>
 </body></html>
