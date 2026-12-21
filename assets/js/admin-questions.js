@@ -13,7 +13,7 @@
   function checkAllState() { var n = Object.keys(sel).length; $('#bulk-count').textContent = n + ' selected'; $('#bulk-bar').hidden = n === 0; }
   async function loadQuestions() {
     var term = $('#q-search').value.replace(/[%,()*\\"'`]/g, '').trim(), c = $('#q-course-f').value, st = $('#q-status-f').value, df = $('#q-diff-f').value;
-    var q = sb.from('questions').select('id,question_type,question_text,explanation,difficulty,topic,course_id,department_id,programme_id,academic_level_id,semester_id,status,updated_at', { count: 'exact' }).order('updated_at', { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
+    var q = sb.from('questions').select('id,question_type,question_text,explanation,difficulty,topic,course_id,department_id,programme_id,academic_level_id,semester_id,status,usage,updated_at', { count: 'exact' }).order('updated_at', { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
     if (c) q = q.eq('course_id', c); if (st) q = q.eq('status', st); if (df) q = q.eq('difficulty', df);
     if (term) q = q.or('question_text.ilike.%' + term + '%,topic.ilike.%' + term + '%');
     var r = await q, body = $('#q-body'); body.textContent = ''; sel = {}; checkAllState();
@@ -23,7 +23,7 @@
       var tr = el('tr'), tc = el('td'); tc.setAttribute('data-label', 'Select'); var cb = el('input'); cb.type = 'checkbox'; cb.setAttribute('aria-label', 'Select question: ' + lab(x));
       cb.addEventListener('change', function () { if (cb.checked) sel[x.id] = 1; else delete sel[x.id]; checkAllState(); }); tc.appendChild(cb); tr.appendChild(tc);
       var t = el('td'); t.setAttribute('data-label', 'Question'); t.appendChild(el('strong', lab(x))); if (x.topic) t.appendChild(el('div', 'Topic: ' + x.topic, 'hint')); tr.appendChild(t);
-      var cc = courses[x.course_id]; [['Course', cc ? cc.code : 'Not set'], ['Type', x.question_type === 'true_false' ? 'True / False' : 'Multiple choice'], ['Difficulty', NP.DIFFICULTY[x.difficulty]]].forEach(function (a) { var td = el('td', a[1]); td.setAttribute('data-label', a[0]); tr.appendChild(td); });
+      var cc = courses[x.course_id]; [['Course', cc ? cc.code : 'Not set'], ['Type', x.question_type === 'true_false' ? 'True / False' : 'Multiple choice'], ['Difficulty', NP.DIFFICULTY[x.difficulty]], ['Used for', x.usage === 'exam' ? 'Examinations' : x.usage === 'both' ? 'Practice and examinations' : 'Practice']].forEach(function (a) { var td = el('td', a[1]); td.setAttribute('data-label', a[0]); tr.appendChild(td); });
       var ts = el('td'); ts.setAttribute('data-label', 'Status'); ts.appendChild(NP.pill(NP.QSTATUS[x.status], x.status)); tr.appendChild(ts);
       var ta = el('td'); ta.setAttribute('data-label', ''); var box = el('div', null, 'row-actions'), be = el('button', 'Edit', 'btn btn-outline btn-sm'); be.type = 'button'; be.setAttribute('aria-label', 'Edit question: ' + lab(x)); be.addEventListener('click', function () { showForm(x); }); box.appendChild(be);
       ta.appendChild(box); tr.appendChild(ta); body.appendChild(tr);
@@ -56,7 +56,7 @@
   async function showForm(q) {
     editing = q || null; $('#form-view').hidden = false; $('#list-view').hidden = true; $('#form-title').textContent = q ? 'Edit question' : 'Add a new question';
     $('#q-type').value = q ? q.question_type : 'mcq'; $('#q-text').value = q ? q.question_text : ''; $('#q-expl').value = q ? q.explanation : ''; $('#q-diff').value = q ? q.difficulty : 'medium'; $('#q-topic').value = q ? q.topic : '';
-    $('#q-course').value = q && q.course_id ? q.course_id : ''; $('#q-dept').value = q && q.department_id ? (byId[q.department_id] ? byId[q.department_id].slug : '') : ''; $('#q-status').value = q ? q.status : 'draft';
+    $('#q-course').value = q && q.course_id ? q.course_id : ''; $('#q-dept').value = q && q.department_id ? (byId[q.department_id] ? byId[q.department_id].slug : '') : ''; $('#q-status').value = q ? q.status : 'draft'; $('#q-usage').value = q && q.usage ? q.usage : 'practice';
     if (acctx) { acctx.refresh(); $('#q-prog').value = q && q.programme_id ? q.programme_id : ''; $('#q-prog').dispatchEvent(new Event('change')); if (q && q.academic_level_id) { $('#q-alevel').value = q.academic_level_id; $('#q-alevel').dispatchEvent(new Event('change')); } if (q && q.semester_id) $('#q-sem').value = q.semester_id; }
     $('#btn-delete').hidden = !q; var fs = $('#q-form .form-status'); fs.textContent = ''; fs.className = 'form-status'; ['q-text', 'q-opts'].forEach(function (i) { var e = $('#' + i + '-err'); if (e) e.textContent = ''; });
     if (q) { var r = await sb.from('question_options').select('id,label,is_correct,position').eq('question_id', q.id).order('position'); setOptions(r.data || []); }
@@ -72,7 +72,7 @@
     if (opts.filter(function (o) { return o.is_correct; }).length !== 1) { fe('q-opts', 'Choose exactly one correct answer.'); return; }
     var st = $('#q-status').value; if (st === 'published' && !$('#q-course').value) { NP.setStatus(form, 'Choose a course before publishing.', 'error'); return; }
     var slug = $('#q-dept').value, p = { id: editing ? editing.id : null, question_type: $('#q-type').value, question_text: text, explanation: $('#q-expl').value.trim(), difficulty: $('#q-diff').value, topic: $('#q-topic').value.trim(),
-      course_id: $('#q-course').value || null, department_id: slug && bySlug[slug] ? bySlug[slug].id : null, programme_id: null, academic_level_id: null, semester_id: null, status: st, options: opts };
+      course_id: $('#q-course').value || null, department_id: slug && bySlug[slug] ? bySlug[slug].id : null, programme_id: null, academic_level_id: null, semester_id: null, status: st, usage: $('#q-usage').value, options: opts };
     if (acctx && slug) { var av = acctx.value(); p.programme_id = av.programme_id; p.academic_level_id = av.level_id; p.semester_id = av.semester_id; }
     var btn = $('button[type=submit]', form); btn.disabled = true; NP.setStatus(form, 'Saving…', 'ok');
     var r = await sb.rpc('admin_save_question', { p: p }); btn.disabled = false;

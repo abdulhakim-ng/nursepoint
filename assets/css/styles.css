@@ -489,3 +489,9 @@ textarea{width:100%;min-height:110px;font:inherit;padding:.6em .8em;border:1px s
 .save-bad{color:#b00020}
 .opt-list{display:grid;gap:8px;margin-bottom:8px}
 .opt-row{display:flex;gap:10px;align-items:center}.opt-row input[type=radio]{width:22px;height:22px;min-height:22px;flex:none}.opt-row input[type=text]{flex:1;min-width:0}
+/* Stage 2: examinations and results */
+.exam-card{display:grid;gap:6px}.exam-card h3{margin:0}.exam-card[data-state=open],.exam-card[data-state=late],.exam-card[data-state=continue]{border-left:6px solid var(--green)}
+.ex-countdown{font-weight:600;color:var(--navy)}.ex-done{color:#0b7a4b;font-size:1.35rem;margin:0 0 8px}
+.course-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.course-row select{flex:1;min-width:160px}.course-row input{width:90px}
+.chip{display:inline-block;background:#eef3f8;color:var(--navy);border-radius:999px;padding:4px 12px;font-size:.85rem}
+.result-card .tbl{margin-top:10px}
