@@ -1,3 +1,5 @@
+> **UPDATE 2026-12-21:** 0016, 0017 and 0018 are APPLIED to live and pg_cron is ENABLED (jobs `nursepoint-exam-sweep` every minute, `nursepoint-cron-history-cleanup` daily). Statements below saying pg_cron is not enabled or migrations are not applied describe the pre-approval state. See STAGE2_REPORT.md.
+
 # Applying Stage 2 (migrations 0016 and 0017) — only after written approval
 
 **Nothing in this document has been run on the live database.** Stage 2 exists only in the branch `stage-2-exams-results`. Do not run any of this until the owner gives explicit written approval.

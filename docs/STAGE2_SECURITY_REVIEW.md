@@ -1,3 +1,5 @@
+> **UPDATE 2026-12-21:** 0016, 0017 and 0018 are APPLIED to live and pg_cron is ENABLED (jobs `nursepoint-exam-sweep` every minute, `nursepoint-cron-history-cleanup` daily). Statements below saying pg_cron is not enabled or migrations are not applied describe the pre-approval state. See STAGE2_REPORT.md.
+
 # Stage 2 security review
 
 Scope: migrations 0016/0017, the new pages and scripts. Method: reading the SQL, the local PostgreSQL test suite (155 tests for Stage 2, plus all earlier suites), mock-browser tests. Nothing was tested against the real Supabase project.
