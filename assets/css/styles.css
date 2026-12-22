@@ -495,3 +495,20 @@ textarea{width:100%;min-height:110px;font:inherit;padding:.6em .8em;border:1px s
 .course-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.course-row select{flex:1;min-width:160px}.course-row input{width:90px}
 .chip{display:inline-block;background:#eef3f8;color:var(--navy);border-radius:999px;padding:4px 12px;font-size:.85rem}
 .result-card .tbl{margin-top:10px}
+
+/* ---- Stage 3: certificates, verification, Hall of Fame ---- */
+.cert-preview{max-width:980px}.cert-preview img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);background:#fff}
+.chip.chip-ok{background:var(--green-l);color:var(--green-d)}.chip.chip-bad{background:#fde8ea;color:#9b1c2c}.chip.chip-warn{background:#fff3cd;color:#7a5a00}
+.cert-card{display:grid;gap:6px}.cert-card h3{margin:0}.inline-check{display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.vc-card{text-align:center;padding:22px 16px;border-top:8px solid var(--line)}.vc-brand{font:800 1rem var(--font);color:var(--navy);letter-spacing:.08em;margin:0}
+.vc-status{font:800 2.4rem var(--font);margin:8px 0}.vc-note{max-width:560px;margin:0 auto 10px}
+.vc-valid{border-top-color:var(--green)}.vc-valid .vc-status{color:var(--green)}.vc-revoked{border-top-color:#b3202f}.vc-revoked .vc-status{color:#b3202f}.vc-invalid{border-top-color:#7a5a00}.vc-invalid .vc-status{color:#7a5a00}
+.vc-dl{display:grid;grid-template-columns:1fr;gap:2px;text-align:left;max-width:520px;margin:12px auto 0}.vc-dl dt{font-weight:600;color:var(--muted);font-size:.85rem;margin-top:8px}.vc-dl dd{margin:0;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.hof-card{margin-bottom:16px}.hof-card h3{margin:0 0 4px}.hof-rank{font-weight:800;white-space:nowrap}.hof-r1{background:#fff8dc}.hof-r2{background:#f2f4f7}.hof-r3{background:#fbefe5}
+#print-root{display:none}
+@media print{
+  body.printing-cert>*:not(#print-root){display:none!important}
+  body.printing-cert #print-root{display:block!important}
+  body.printing-cert #print-root img{display:block;width:100%;height:auto}
+  @page{size:A4 landscape;margin:0}
+}

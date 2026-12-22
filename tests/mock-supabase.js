@@ -537,6 +537,112 @@
     }
     return null;
   }
+  // ===== Stage 3: certificates, verification, Hall of Fame (mirrors migrations 0019 / 0020) =====
+  var C3_RPC = ['admin_set_exam_certificate', 'admin_issue_certificates', 'admin_revoke_certificate', 'admin_reissue_certificate', 'admin_certificates', 'admin_get_certificate', 'admin_certificate_overview', 'admin_certificate_audit', 'admin_verification_records',
+    'my_certificates', 'get_my_certificate', 'verify_certificate', 'hall_of_fame', 'admin_set_exam_hof', 'admin_hall_of_fame_preview', 'admin_set_hof_profile', 'admin_hof_overview'];
+  function hex(n) { var s = ''; while (s.length < n) s += Math.floor(Math.random() * 16).toString(16); return s; }
+  function c3Check(d, e, sid) {
+    if (!e) return 'exam_not_found'; if (!e.certificate_enabled) return 'certificates_disabled'; if (!exReleased(e)) return 'results_not_released';
+    var r = d.exres.filter(function (x) { return x.exam_id === e.id && x.student_id === sid; })[0]; if (!r || !r.attempt_id) return 'not_completed'; if (!r.passed) return 'not_passed';
+    if (r.percentage < (e.certificate_min_percentage == null ? e.pass_mark : e.certificate_min_percentage)) return 'below_minimum';
+    var p = myProfile(d, sid); if (!p || p.account_status !== 'active') return 'student_inactive'; return 'ok';
+  }
+  function c3Audit(d, me, action, cert, exam, student, detail) { d.certaudit.push({ id: d.certaudit.length + 1, admin_id: me, action: action, certificate_id: cert, exam_id: exam, student_id: student, detail: detail || {}, created_at: new Date().toISOString() }); }
+  function c3Issue(d, me, e, sid, ver, from) {
+    var p = myProfile(d, sid), r = d.exres.filter(function (x) { return x.exam_id === e.id && x.student_id === sid; })[0], pg = (d.programmes || []).filter(function (x) { return x.id === (p.programme_id || e.programme_id); })[0], dp = d.depts.filter(function (x) { return x.id === p.department_id; })[0];
+    d.n++; var no = 'NPA-' + new Date().getFullYear() + '-' + hex(10).toUpperCase(), c = { id: 'c3-' + d.n, certificate_no: no, verification_token: hex(64), exam_id: e.id, student_id: sid, version: ver, status: 'valid', student_name: p.full_name, exam_title: e.title,
+      programme_name: pg ? pg.name : null, department_name: dp ? dp.name : null, exam_date: e.start_at, score: r.score, total_marks: e.total_marks, percentage: r.percentage, result_label: 'PASSED', issued_at: new Date().toISOString(), issued_by: me, revoked_at: null, revoked_by: null, revoke_reason: null, reissued_from: from || null };
+    d.certs.push(c); return c;
+  }
+  function adminName(d, id) { var a = d.admins.filter(function (x) { return x.id === id; })[0]; return a ? (a.full_name || a.email) : null; }
+  function hofRank(d, e) {
+    var rows = d.exres.filter(function (r) { var p = myProfile(d, r.student_id), h = d.hofprof.filter(function (x) { return x.student_id === r.student_id; })[0]; return r.exam_id === e.id && r.passed && r.attempt_id && p && p.account_status === 'active' && !(h && h.hidden); })
+      .sort(function (a, b) { return b.score - a.score; });
+    return rows.map(function (r) { var p = myProfile(d, r.student_id), h = d.hofprof.filter(function (x) { return x.student_id === r.student_id; })[0], pg = (d.programmes || []).filter(function (x) { return x.id === (p.programme_id || e.programme_id); })[0], dp = d.depts.filter(function (x) { return x.id === p.department_id; })[0], lv = (d.levels || []).filter(function (x) { return x.id === p.level_id; })[0];
+      return { pos: 1 + rows.filter(function (o) { return o.score > r.score; }).length, student_id: r.student_id, score: r.score, percentage: r.percentage, full_name: p.full_name, display_name: h ? h.display_name : null, programme_name: pg ? pg.name : null, department_name: dp ? dp.name : null, level_name: lv ? lv.name : null,
+        level_id: p.level_id, programme_id: p.programme_id || e.programme_id, department_id: p.department_id, anon_id: 'Student ' + (r.student_id + e.id).split('').reduce(function (a, c) { return (a * 31 + c.charCodeAt(0)) >>> 0; }, 7).toString(16).toUpperCase().padStart(8, '0').slice(0, 8) }; })
+      .filter(function (x) { return x.pos <= e.hof_top_n; });
+  }
+  function hofName(e, q) { return e.hof_name_mode === 'full' ? q.full_name : e.hof_name_mode === 'display' ? (q.display_name || q.anon_id) : q.anon_id; }
+  function c3Rpc(name, args, d, me, er) {
+    if (C3_RPC.indexOf(name) < 0) return null;
+    exInit(d); ['certs', 'certaudit', 'certvlog', 'hofprof'].forEach(function (k) { d[k] = d[k] || []; }); var adm = isAdmin(d), nf = function () { return er('42501', 'not_authorized', 403); }, e;
+    function exam(id) { return d.exams.filter(function (x) { return x.id === id; })[0]; }
+    if (name === 'verify_certificate') {
+      var tok = String(args.p_token == null ? '' : args.p_token).trim().toLowerCase(); if (!/^[0-9a-f]{64}$/.test(tok)) return { data: { status: 'invalid' }, error: null };
+      var c = d.certs.filter(function (x) { return x.verification_token === tok; })[0]; if (!c) return { data: { status: 'invalid' }, error: null };
+      if (!d.certvlog.some(function (l) { return l.certificate_id === c.id && Date.now() - T(l.checked_at) < 60000; })) { d.certvlog.push({ id: d.certvlog.length + 1, certificate_id: c.id, outcome: c.status, checked_at: new Date().toISOString() }); save(d); }
+      return { data: c.status !== 'valid' ? { status: 'revoked', certificate_no: c.certificate_no } : { status: 'valid', certificate_no: c.certificate_no, student_name: c.student_name, exam_title: c.exam_title, programme_name: c.programme_name, issued_at: c.issued_at }, error: null };
+    }
+    if (name === 'hall_of_fame') {
+      var out = [], f = { dep: {}, prog: {}, lvl: {}, ex: [] };
+      d.exams.filter(function (x) { return x.hof_enabled && x.hof_published && exReleased(x); }).sort(function (a, b) { return T(b.start_at) - T(a.start_at); }).forEach(function (x) {
+        f.ex.push({ id: x.id, title: x.title }); var all = hofRank(d, x);
+        all.forEach(function (q) { f.dep[q.department_id] = q.department_name; if (q.programme_id) f.prog[q.programme_id] = { name: q.programme_name, department_id: q.department_id }; if (q.level_id) f.lvl[q.level_id] = { name: q.level_name, programme_id: q.programme_id }; });
+        if (args.p_exam && args.p_exam !== x.id) return;
+        var en = all.filter(function (q) { return (!args.p_department || q.department_id === args.p_department) && (!args.p_programme || q.programme_id === args.p_programme) && (!args.p_level || q.level_id === args.p_level); })
+          .map(function (q) { return { rank: q.pos, name: hofName(x, q), programme: q.programme_name, department: q.department_name, level: q.level_name, score: q.score, total_marks: x.total_marks, percentage: q.percentage }; });
+        if (en.length) out.push({ exam_id: x.id, title: x.title, exam_date: x.start_at, top_n: x.hof_top_n, entries: en });
+      });
+      return { data: { exams: out, filters: { departments: Object.keys(f.dep).map(function (k) { return { id: k, name: f.dep[k] }; }), programmes: Object.keys(f.prog).map(function (k) { return { id: k, name: f.prog[k].name, department_id: f.prog[k].department_id }; }),
+        levels: Object.keys(f.lvl).map(function (k) { return { id: k, name: f.lvl[k].name, programme_id: f.lvl[k].programme_id }; }), exams: f.ex } }, error: null };
+    }
+    if (name.indexOf('admin_') === 0) {
+      if (!adm) return nf();
+      if (name === 'admin_set_exam_certificate') { e = exam(args.p_exam); if (!e) return er('P0002', 'exam_not_found', 404); var m = args.p_min_percentage; if (m != null && (m < 1 || m > 100)) return er('22023', 'invalid_input'); e.certificate_enabled = args.p_enabled; e.certificate_min_percentage = m == null ? null : m; c3Audit(d, me, 'certificate_settings', null, e.id, null, { enabled: args.p_enabled, min_percentage: m }); save(d); return { data: null, error: null }; }
+      if (name === 'admin_issue_certificates') {
+        e = exam(args.p_exam); if (!e) return er('P0002', 'exam_not_found', 404); var n = 0, sk = 0, last = null;
+        var ids = d.exres.filter(function (r) { return r.exam_id === e.id && (!args.p_student || r.student_id === args.p_student); }).map(function (r) { return r.student_id; });
+        for (var i = 0; i < ids.length; i++) { var why = c3Check(d, e, ids[i]); if (why !== 'ok') { if (args.p_student) return er('55000', why, 409); sk++; continue; }
+          if (d.certs.some(function (x) { return x.exam_id === e.id && x.student_id === ids[i]; })) { if (args.p_student) return er('23505', 'already_issued_use_reissue', 409); sk++; continue; }
+          var c2 = c3Issue(d, me, e, ids[i], 1, null); c3Audit(d, me, 'issued', c2.id, e.id, ids[i]); n++; last = c2.id; }
+        if (args.p_student && !last) return er('55000', 'not_completed', 409); save(d); return { data: { issued: n, skipped: sk, certificate_id: last }, error: null };
+      }
+      if (name === 'admin_revoke_certificate' || name === 'admin_reissue_certificate') {
+        if (String(args.p_reason || '').trim().length < 5) return er('22023', 'reason_required'); var o = d.certs.filter(function (x) { return x.id === args.p_id; })[0]; if (!o) return er('P0002', 'certificate_not_found', 404); var ex2 = exam(o.exam_id);
+        if (name === 'admin_revoke_certificate') { if (o.status === 'revoked') return er('55000', 'already_revoked', 409); o.status = 'revoked'; o.revoked_at = new Date().toISOString(); o.revoked_by = me; o.revoke_reason = String(args.p_reason).trim(); c3Audit(d, me, 'revoked', o.id, o.exam_id, o.student_id, { reason: o.revoke_reason, certificate_no: o.certificate_no }); save(d); return { data: null, error: null }; }
+        var w = c3Check(d, ex2, o.student_id); if (w !== 'ok') return er('55000', w, 409);
+        if (o.status === 'valid') { o.status = 'revoked'; o.revoked_at = new Date().toISOString(); o.revoked_by = me; o.revoke_reason = 'Reissued: ' + String(args.p_reason).trim(); c3Audit(d, me, 'revoked', o.id, o.exam_id, o.student_id, { reason: o.revoke_reason }); }
+        var ver = Math.max.apply(null, d.certs.filter(function (x) { return x.exam_id === o.exam_id && x.student_id === o.student_id; }).map(function (x) { return x.version; })) + 1, nc = c3Issue(d, me, ex2, o.student_id, ver, o.id);
+        c3Audit(d, me, 'reissued', nc.id, o.exam_id, o.student_id, { reason: String(args.p_reason).trim(), replaces: o.id, version: ver }); save(d); return { data: { certificate_id: nc.id, version: ver }, error: null };
+      }
+      if (name === 'admin_certificates') {
+        var q = String(args.p_search || '').toLowerCase();
+        return { data: d.certs.filter(function (x) { var p = myProfile(d, x.student_id) || {}; return (!args.p_exam || x.exam_id === args.p_exam) && (!args.p_status || x.status === args.p_status) && (!q || x.student_name.toLowerCase().indexOf(q) > -1 || x.certificate_no.toLowerCase().indexOf(q) > -1 || String(p.email || '').toLowerCase().indexOf(q) > -1); })
+          .sort(function (a, b) { return T(b.issued_at) - T(a.issued_at); }).map(function (x) { var p = myProfile(d, x.student_id) || {};
+            return { id: x.id, certificate_no: x.certificate_no, version: x.version, status: x.status, student_id: x.student_id, student_name: x.student_name, email: p.email, exam_id: x.exam_id, exam_title: x.exam_title, programme_name: x.programme_name, department_name: x.department_name, percentage: x.percentage, issued_at: x.issued_at,
+              issued_by: adminName(d, x.issued_by), revoked_at: x.revoked_at, revoked_by: adminName(d, x.revoked_by), revoke_reason: x.revoke_reason, reissued_from: x.reissued_from, still_eligible: x.status === 'valid' ? c3Check(d, exam(x.exam_id), x.student_id) === 'ok' : null,
+              verification_checks: d.certvlog.filter(function (l) { return l.certificate_id === x.id; }).length }; }), error: null };
+      }
+      if (name === 'admin_get_certificate') { var g = d.certs.filter(function (x) { return x.id === args.p_id; })[0]; if (!g) return er('P0002', 'certificate_not_found', 404); return { data: Object.assign({}, g), error: null }; }
+      if (name === 'admin_certificate_overview') return { data: d.exams.filter(function (x) { return x.status === 'published'; }).map(function (x) {
+        var res = d.exres.filter(function (r) { return r.exam_id === x.id; }), el2 = res.filter(function (r) { return c3Check(d, x, r.student_id) === 'ok'; });
+        return { exam_id: x.id, title: x.title, exam_date: x.start_at, status: x.status, released: exReleased(x), pass_mark: x.pass_mark, certificate_enabled: !!x.certificate_enabled, certificate_min_percentage: x.certificate_min_percentage == null ? null : x.certificate_min_percentage, completed: res.length, eligible: el2.length,
+          issued_valid: d.certs.filter(function (c) { return c.exam_id === x.id && c.status === 'valid'; }).length, revoked: d.certs.filter(function (c) { return c.exam_id === x.id && c.status === 'revoked'; }).length,
+          awaiting: el2.filter(function (r) { return !d.certs.some(function (c) { return c.exam_id === x.id && c.student_id === r.student_id; }); }).length }; }), error: null };
+      if (name === 'admin_certificate_audit') return { data: d.certaudit.slice().reverse().map(function (l) { var c = d.certs.filter(function (x) { return x.id === l.certificate_id; })[0], ex3 = exam(l.exam_id), p = myProfile(d, l.student_id);
+        return { id: l.id, action: l.action, at: l.created_at, admin: adminName(d, l.admin_id), certificate_no: c ? c.certificate_no : null, exam_title: ex3 ? ex3.title : null, student_name: c ? c.student_name : (p ? p.full_name : null), detail: l.detail }; }), error: null };
+      if (name === 'admin_verification_records') return { data: { totals: { checks: d.certvlog.length, valid: d.certvlog.filter(function (l) { return l.outcome === 'valid'; }).length, revoked: d.certvlog.filter(function (l) { return l.outcome === 'revoked'; }).length },
+        recent: d.certvlog.slice().reverse().map(function (l) { var c = d.certs.filter(function (x) { return x.id === l.certificate_id; })[0]; return { at: l.checked_at, outcome: l.outcome, certificate_no: c.certificate_no, student_name: c.student_name, exam_title: c.exam_title }; }) }, error: null };
+      if (name === 'admin_set_exam_hof') {
+        e = exam(args.p_exam); if (!e) return er('P0002', 'exam_not_found', 404); if (args.p_top_n < 1 || args.p_top_n > 100 || ['full', 'display', 'anonymous'].indexOf(args.p_name_mode) < 0) return er('22023', 'invalid_input');
+        if (args.p_published && !args.p_enabled) return er('55000', 'hall_of_fame_not_enabled', 409); if (args.p_published && e.status !== 'published') return er('55000', 'exam_not_published', 409);
+        e.hof_enabled = args.p_enabled; e.hof_top_n = args.p_top_n; e.hof_name_mode = args.p_name_mode; e.hof_published = !!(args.p_enabled && args.p_published); c3Audit(d, me, 'hof_settings', null, e.id, null, { enabled: e.hof_enabled, published: e.hof_published }); save(d); return { data: null, error: null };
+      }
+      if (name === 'admin_hall_of_fame_preview') { e = exam(args.p_exam); if (!e) return er('P0002', 'exam_not_found', 404);
+        return { data: { exam_id: e.id, title: e.title, exam_date: e.start_at, enabled: !!e.hof_enabled, published: !!e.hof_published, top_n: e.hof_top_n || 10, name_mode: e.hof_name_mode || 'anonymous', released: exReleased(e), total_marks: e.total_marks,
+          entries: hofRank(d, Object.assign({ hof_top_n: 10, hof_name_mode: 'anonymous' }, e)).map(function (q) { return { rank: q.pos, student_id: q.student_id, full_name: q.full_name, display_name: q.display_name, public_name: hofName(Object.assign({ hof_name_mode: 'anonymous' }, e), q), programme: q.programme_name, department: q.department_name, score: q.score, percentage: q.percentage }; }) }, error: null }; }
+      if (name === 'admin_set_hof_profile') { var nm = String(args.p_display_name || '').trim() || null; if (!myProfile(d, args.p_student)) return er('P0002', 'student_not_found', 404); if (nm && (nm.length < 2 || nm.length > 60 || /@/.test(nm) || /[0-9]{5,}/.test(nm))) return er('22023', 'invalid_display_name');
+        var hp = d.hofprof.filter(function (x) { return x.student_id === args.p_student; })[0]; if (!hp) { hp = { student_id: args.p_student }; d.hofprof.push(hp); } hp.display_name = nm; hp.hidden = !!args.p_hidden; c3Audit(d, me, 'hof_profile', null, null, args.p_student, { display_name: nm, hidden: !!args.p_hidden }); save(d); return { data: null, error: null }; }
+      if (name === 'admin_hof_overview') return { data: d.exams.filter(function (x) { return x.status === 'published'; }).map(function (x) { return { exam_id: x.id, title: x.title, exam_date: x.start_at, released: exReleased(x), enabled: !!x.hof_enabled, published: !!x.hof_published, top_n: x.hof_top_n || 10, name_mode: x.hof_name_mode || 'anonymous', passed: d.exres.filter(function (r) { return r.exam_id === x.id && r.passed; }).length }; }), error: null };
+      return nf();
+    }
+    if (!me || !activeStudent(d, me)) return nf();
+    if (name === 'my_certificates') return { data: d.certs.filter(function (x) { return x.student_id === me; }).sort(function (a, b) { return T(b.issued_at) - T(a.issued_at); }).map(function (x) { return { id: x.id, certificate_no: x.certificate_no, exam_title: x.exam_title, programme_name: x.programme_name, percentage: x.percentage, issued_at: x.issued_at, status: x.status, version: x.version }; }), error: null };
+    if (name === 'get_my_certificate') { var mc = d.certs.filter(function (x) { return x.id === args.p_id && x.student_id === me; })[0]; if (!mc) return er('P0002', 'certificate_not_found', 404); var o2 = Object.assign({}, mc); delete o2.student_id; delete o2.exam_id; delete o2.issued_by; delete o2.revoked_by; delete o2.revoke_reason; delete o2.reissued_from; if (mc.status !== 'valid') o2.verification_token = null; return { data: o2, error: null }; }
+    return nf();
+  }
+
   function ensure(d) { d.payment_settings = d.payment_settings || [{ id: true, fee_mode: 'customer', fee_percent: 0.015, fee_flat: 100, fee_flat_waived_below: 2500, fee_cap: 2000, currency: 'NGN', payments_enabled: false, live_mode_approved: false }]; d.refunds = d.refunds || []; d.pay_audit = d.pay_audit || []; d.pay_events = d.pay_events || []; d.fn_calls = d.fn_calls || []; d.paystack_outcome = d.paystack_outcome || {}; d.courses = d.courses || []; d.enrollments = d.enrollments || []; d.storage = d.storage || []; d.books = d.books || []; d.book_access = d.book_access || []; d.book_purchases = d.book_purchases || []; d.reading_history = d.reading_history || []; d.sgc = d.sgc || []; d.bookmarks = d.bookmarks || []; return seed6(d); }
   function myProfile(d, me) { return d.profiles.filter(function (p) { return p.id === me; })[0]; }
   function activeStudent(d, me) { var p = me && myProfile(d, me); return !!p && p.account_status === 'active'; }
@@ -916,6 +1022,7 @@
       ensure(d);
       var ap = activeStudent(d, me), prof = me && myProfile(d, me), nowIso = new Date().toISOString();
       function er(code, m, st) { return { data: null, error: err(code, m, st || 400) }; }
+      var c3 = c3Rpc(name, args || {}, d, me, er); if (c3) return c3;
       var p6 = placementRpc(name, args || {}, d, me, er); if (p6) return p6;
       var cb = cbtRpc(name, args || {}, d, me, er); if (cb) return cb;
       var xb = exRpc(name, args || {}, d, me, er); if (xb) return xb;
