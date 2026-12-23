@@ -172,8 +172,8 @@ with sync_playwright() as p:
     chk('admin sees completed student and non-starters', 'Student One' in pg.inner_text('#xr-body') and 'Not started' in pg.inner_text('#xr-body'))
     chk('stats shown', pg.inner_text('#st-completed') == '1' and pg.inner_text('#st-eligible') == '3')
     chk('release status says not released', 'not released yet' in pg.inner_text('#xr-rel'))
-    pg.click('#xr-releasenow'); pg.wait_for_function("document.querySelector('#xr-msg').textContent.length>0"); chk('release now refused while the exam is running', 'can still be sat' in pg.inner_text('#xr-msg'))
-    pg.fill('#xr-release-at', inp(pg, 60)); pg.click('#xr-save-release'); pg.wait_for_function("document.querySelector('#xr-msg').textContent.length>0"); chk('early release time refused', 'after' in pg.inner_text('#xr-msg'))
+    pg.click('#rc-tab-b'); chk('Release Now is disabled while the exam can still be sat', pg.is_disabled('#rc-b-btn') and 'ended' in pg.inner_text('#rc-b-note'))
+    pg.click('#rc-tab-a'); pg.fill('#rc-new', inp(pg, 60)); pg.click('#rc-a-btn'); pg.click('#rc-confirm-ok'); pg.wait_for_function("document.querySelector('#rc-msg').textContent.length>0"); chk('early release time refused', 'after' in pg.inner_text('#rc-msg'))
     with pg.expect_download() as dl: pg.click('#xr-csv')
     csv = open(dl.value.path(), encoding='utf-8-sig').read(); chk('CSV export has header and the student', csv.startswith('"Examination","Student"') and 'Student One' in csv and 'Student Two' in csv, csv[:200])
 

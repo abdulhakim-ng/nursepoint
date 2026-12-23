@@ -14,7 +14,7 @@
     var r = await sb.rpc('admin_exam_result_stats', { p_exam: id }); if (r.error) { msg(NP.examError(r.error), false); return; } var s = r.data;
     [['eligible', s.eligible], ['completed', s.completed], ['absent', s.absent == null ? '-' : s.absent], ['passed', s.passed], ['failed', s.failed], ['rate', s.pass_rate == null ? '-' : s.pass_rate + '%'], ['avg', s.average == null ? '-' : s.average + '%'], ['high', s.highest == null ? '-' : s.highest + '%'], ['low', s.lowest == null ? '-' : s.lowest + '%']].forEach(function (a) { $('#st-' + a[0]).textContent = a[1]; });
     $('#xr-rel').textContent = (s.released ? 'Results are RELEASED to students.' : (s.results_hold ? 'Results are on HOLD.' : 'Results are not released yet.')) + ' Release time: ' + NP.fmtDT(s.release_at) + '. Exam phase: ' + s.phase + '.';
-    $('#xr-release-at').value = NP.toLocalInput(s.release_at); $('#xr-hold').textContent = s.results_hold ? 'Remove hold' : 'Hold results'; $('#xr-hold').setAttribute('data-hold', s.results_hold ? '1' : '0');
+    $('#xr-hold').textContent = s.results_hold ? 'Remove hold' : 'Hold results'; $('#xr-hold').setAttribute('data-hold', s.results_hold ? '1' : '0');
     var dist = $('#xr-dist'); dist.textContent = ''; Object.keys(s.distribution).forEach(function (k) { dist.appendChild(el('span', k + '%: ' + s.distribution[k], 'chip')); });
   }
   function cell(tr, label, text) { var td = el('td', text); td.setAttribute('data-label', label); tr.appendChild(td); return td; }
@@ -73,7 +73,7 @@
       m.hidden = true; $('#admin-xr').hidden = false; await refresh();
       ['xr-exam'].forEach(function (i) { $('#' + i).addEventListener('change', refresh); }); ['xr-dept', 'xr-course', 'xr-status'].forEach(function (i) { $('#' + i).addEventListener('change', loadRows); });
       $('#xr-csv').addEventListener('click', exportCsv); $('#xr-attempts').addEventListener('click', showAttempts); $('#xr-corr').addEventListener('click', showCorrections);
-      $('#xr-releasenow').addEventListener('click', releaseNow); $('#xr-hold').addEventListener('click', toggleHold); $('#xr-save-release').addEventListener('click', reschedule);
+      $('#xr-hold').addEventListener('click', toggleHold); window.NPXR = { refresh: refresh }; if (NP.initReleaseControl) await NP.initReleaseControl(sb);
     } catch (e) { if (window.console) console.error(e); m.hidden = false; m.textContent = 'Something went wrong while loading the page. Please refresh.'; }
   });
 })();

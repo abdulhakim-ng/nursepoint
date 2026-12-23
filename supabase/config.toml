@@ -7,3 +7,9 @@ verify_jwt = true
 
 [functions.paystack-webhook]
 verify_jwt = false
+
+[functions.send-notifications]
+verify_jwt = true
+
+[functions.email-webhook]
+verify_jwt = false
