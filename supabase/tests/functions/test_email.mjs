@@ -142,6 +142,30 @@ r = await hook('?secret=' + env.EMAIL_WEBHOOK_SECRET, { type: 'email.delivered',
 delete env.EMAIL_WEBHOOK_SECRET; r = await hook('?secret=x', {}); check('webhook disabled until a secret is configured: 503', r.status === 503); env.EMAIL_WEBHOOK_SECRET = 'whsecret-0123456789abcdef';
 check('event mapping: soft bounces are not final', mapProviderEvent({ event: 'soft_bounce', 'message-id': 'x' }) === null && mapProviderEvent({ event: 'delivered', 'message-id': 'x' }).event === 'delivered');
 
+// 7b. Resend / Svix signature ------------------------------------------------------------------------------------------------
+{
+  const { createHmac, randomBytes } = await import('node:crypto');
+  const keyRaw = randomBytes(24); const whsec = 'whsec_' + keyRaw.toString('base64');
+  env.EMAIL_PROVIDER = 'resend'; env.RESEND_WEBHOOK_SECRET = whsec;
+  const sign = (id, ts, body, k = keyRaw) => 'v1,' + createHmac('sha256', k).update(`${id}.${ts}.${body}`).digest('base64');
+  const svixHook = (body, h) => handleWebhook(req('/email-webhook', { body, headers: h }), deps());
+  const now = () => String(Math.floor(Date.now() / 1000));
+  const m3 = psql(`select provider_message_id from public.email_notifications where ref_id = 'ann-test-3' and status = 'sent' order by id limit 1`);
+  const b = JSON.stringify({ type: 'email.delivered', data: { email_id: m3 } });
+  let ts = now();
+  r = await svixHook(b, {}); check('Svix: no signature headers -> 401', r.status === 401);
+  r = await handleWebhook(req('/email-webhook?secret=' + env.EMAIL_WEBHOOK_SECRET, { body: b }), deps()); check('Svix: URL secret is NOT accepted for Resend', r.status === 401);
+  r = await svixHook(b, { 'svix-id': 'msg_1', 'svix-timestamp': ts, 'svix-signature': sign('msg_1', ts, b, randomBytes(24)) }); check('Svix: signature from a wrong key -> 401, nothing changed', r.status === 401 && count(`select count(*) from public.email_notifications where provider_message_id = '${m3}' and status = 'delivered'`) === 0);
+  r = await svixHook(b + ' ', { 'svix-id': 'msg_1', 'svix-timestamp': ts, 'svix-signature': sign('msg_1', ts, b) }); check('Svix: tampered body -> 401', r.status === 401);
+  const old = String(Math.floor(Date.now() / 1000) - 3600);
+  r = await svixHook(b, { 'svix-id': 'msg_1', 'svix-timestamp': old, 'svix-signature': sign('msg_1', old, b) }); check('Svix: stale timestamp (replay) -> 401', r.status === 401);
+  r = await svixHook(b, { 'svix-id': 'msg_1', 'svix-timestamp': 'abc', 'svix-signature': 'v1,xx' }); check('Svix: malformed timestamp -> 401', r.status === 401);
+  r = await svixHook(b, { 'svix-id': 'msg_1', 'svix-timestamp': ts, 'svix-signature': 'v1,' + 'A'.repeat(10) + ' ' + sign('msg_1', ts, b) }); j = await r.json();
+  check('Svix: valid signature (among several) -> accepted, status delivered', r.status === 200 && j.updated === 1 && count(`select count(*) from public.email_notifications where provider_message_id = '${m3}' and status = 'delivered'`) === 1);
+  delete env.RESEND_WEBHOOK_SECRET; r = await svixHook(b, { 'svix-id': 'msg_1', 'svix-timestamp': ts, 'svix-signature': sign('msg_1', ts, b) }); check('Svix: no signing secret configured -> 503', r.status === 503);
+  env.EMAIL_PROVIDER = 'brevo';
+}
+
 // 8. privacy ---------------------------------------------------------------------------------------------------------------
 check('no e-mail contains another student address (one recipient per message)', prov.calls.every((c) => typeof c.to === 'string' && !/,/.test(c.to)) && prov.calls.every((c) => !/@test\.local/.test(c.html.replace(c.to, ''))));
 check('students cannot see the queue (RLS) even with a direct query', Number(psql(`select set_config('request.jwt.claims', '{"sub":"${A}","role":"authenticated"}', false); set role authenticated; select count(*) from public.email_notifications`).split('\n').pop()) === 0);

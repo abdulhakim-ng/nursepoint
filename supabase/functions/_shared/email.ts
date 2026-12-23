@@ -179,13 +179,42 @@ export function mapProviderEvent(b: any): { id: string; event: 'delivered' | 'bo
   return null;
 }
 
+// Svix signature check (Resend signs every webhook with Svix). Secret looks like "whsec_<base64>".
+// signed content = `${svix-id}.${svix-timestamp}.${raw body}`, HMAC-SHA256, base64; header holds "v1,<sig> v1,<sig>".
+export async function verifySvix(rawBody: string, headers: Headers, secret: string, nowSec = Math.floor(Date.now() / 1000), toleranceSec = 300): Promise<boolean> {
+  const id = headers.get('svix-id') || '', ts = headers.get('svix-timestamp') || '', sigHeader = headers.get('svix-signature') || '';
+  if (!id || !ts || !sigHeader || !secret) return false;
+  const t = Number(ts); if (!Number.isFinite(t) || Math.abs(nowSec - t) > toleranceSec) return false;
+  let keyBytes: Uint8Array;
+  try { const raw = secret.startsWith('whsec_') ? secret.slice(6) : secret; keyBytes = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)); } catch { return false; }
+  if (keyBytes.length < 16) return false;
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${id}.${ts}.${rawBody}`)));
+  let bin = ''; for (const b of mac) bin += String.fromCharCode(b);
+  const expected = btoa(bin);
+  let ok = false;
+  for (const part of sigHeader.split(' ')) { const [ver, sig] = part.split(','); if (ver === 'v1' && sig && safeEqual(sig, expected)) ok = true; }
+  return ok;
+}
+
 export async function handleWebhook(req: Request, deps: EmailDeps): Promise<Response> {
   if (req.method !== 'POST') return json(req, deps, 405, { error: 'method_not_allowed' });
-  const want = deps.env.get('EMAIL_WEBHOOK_SECRET') || '';
-  if (want.length < 16) return json(req, deps, 503, { error: 'webhook_not_configured' });
-  const got = new URL(req.url).searchParams.get('secret') || '';
-  if (!safeEqual(got, want)) return json(req, deps, 401, { error: 'unauthorized' });
-  let body: any; try { const t = await req.text(); if (t.length > 20000) return json(req, deps, 400, { error: 'invalid_request' }); body = JSON.parse(t); } catch { return json(req, deps, 400, { error: 'invalid_request' }); }
+  const provider = (deps.env.get('EMAIL_PROVIDER') || '').toLowerCase();
+  let raw: string; try { raw = await req.text(); } catch { return json(req, deps, 400, { error: 'invalid_request' }); }
+  if (raw.length > 20000) return json(req, deps, 400, { error: 'invalid_request' });
+  if (provider === 'resend') {
+    // Resend: real provider signature (Svix). The URL secret is not accepted as a substitute.
+    const sec = deps.env.get('RESEND_WEBHOOK_SECRET') || '';
+    if (sec.length < 16) return json(req, deps, 503, { error: 'webhook_not_configured' });
+    if (!(await verifySvix(raw, req.headers, sec))) return json(req, deps, 401, { error: 'unauthorized' });
+  } else {
+    // Brevo does not sign webhooks: long random secret in the URL, compared in constant time.
+    const want = deps.env.get('EMAIL_WEBHOOK_SECRET') || '';
+    if (want.length < 16) return json(req, deps, 503, { error: 'webhook_not_configured' });
+    const got = new URL(req.url).searchParams.get('secret') || '';
+    if (!safeEqual(got, want)) return json(req, deps, 401, { error: 'unauthorized' });
+  }
+  let body: any; try { body = JSON.parse(raw); } catch { return json(req, deps, 400, { error: 'invalid_request' }); }
   const ev = mapProviderEvent(body);
   if (!ev) return json(req, deps, 200, { ignored: true });
   const r = await deps.rpc('email_apply_event', { p_message_id: ev.id, p_event: ev.event });
