@@ -13,8 +13,7 @@
     var id = $('#xr-exam').value, box = $('#xr-ctl'); box.hidden = !id; $('#xr-stats').hidden = !id; if (!id) return;
     var r = await sb.rpc('admin_exam_result_stats', { p_exam: id }); if (r.error) { msg(NP.examError(r.error), false); return; } var s = r.data;
     [['eligible', s.eligible], ['completed', s.completed], ['absent', s.absent == null ? '-' : s.absent], ['passed', s.passed], ['failed', s.failed], ['rate', s.pass_rate == null ? '-' : s.pass_rate + '%'], ['avg', s.average == null ? '-' : s.average + '%'], ['high', s.highest == null ? '-' : s.highest + '%'], ['low', s.lowest == null ? '-' : s.lowest + '%']].forEach(function (a) { $('#st-' + a[0]).textContent = a[1]; });
-    $('#xr-rel').textContent = (s.released ? 'Results are RELEASED to students.' : (s.results_hold ? 'Results are on HOLD.' : 'Results are not released yet.')) + ' Release time: ' + NP.fmtDT(s.release_at) + '. Exam phase: ' + s.phase + '.';
-    $('#xr-hold').textContent = s.results_hold ? 'Remove hold' : 'Hold results'; $('#xr-hold').setAttribute('data-hold', s.results_hold ? '1' : '0');
+    $('#xr-rel').textContent = (s.released ? 'Results have been released to students.' : 'Results are not released yet. They are released automatically at the scheduled time.') + ' Scheduled release time: ' + NP.fmtDT(s.release_at) + '. Exam phase: ' + s.phase + '.';
     var dist = $('#xr-dist'); dist.textContent = ''; Object.keys(s.distribution).forEach(function (k) { dist.appendChild(el('span', k + '%: ' + s.distribution[k], 'chip')); });
   }
   function cell(tr, label, text) { var td = el('td', text); td.setAttribute('data-label', label); tr.appendChild(td); return td; }
@@ -53,12 +52,6 @@
     (r.data || []).forEach(function (c) { box.appendChild(el('p', NP.fmtDate(c.at) + ' - ' + c.admin + ' changed ' + c.student_name + ' from ' + c.previous_score + ' to ' + c.new_score + '. Reason: ' + c.reason, 'book-meta')); });
   }
   async function refresh() { $('#xr-extra').hidden = true; await loadStats(); await loadRows(); }
-  async function releaseNow() { if (!window.confirm('Release these results to students now?')) return; var r = await sb.rpc('admin_release_results_now', { p_exam: $('#xr-exam').value }); if (r.error) { msg(NP.examError(r.error), false); return; } msg('Results released to students.', true); await refresh(); }
-  async function toggleHold() { var hold = $('#xr-hold').getAttribute('data-hold') !== '1'; var r = await sb.rpc('admin_set_result_release', { p_exam: $('#xr-exam').value, p_release_at: null, p_hold: hold }); if (r.error) { msg(NP.examError(r.error), false); return; } msg(hold ? 'Results are on hold.' : 'Hold removed.', true); await refresh(); }
-  async function reschedule() {
-    var v = NP.fromLocalInput($('#xr-release-at').value); if (!v) { msg('Choose the new release date and time.', false); return; }
-    var r = await sb.rpc('admin_set_result_release', { p_exam: $('#xr-exam').value, p_release_at: v, p_hold: null }); if (r.error) { msg(NP.examError(r.error) + (r.error.code === '23514' ? ' The release time must be after the examination and its late-start window end.' : ''), false); return; } msg('Release time saved.', true); await refresh();
-  }
   document.addEventListener('DOMContentLoaded', async function () {
     var m = $('#guard-msg'); if (!$('#admin-xr')) return;
     try {
@@ -73,7 +66,7 @@
       m.hidden = true; $('#admin-xr').hidden = false; await refresh();
       ['xr-exam'].forEach(function (i) { $('#' + i).addEventListener('change', refresh); }); ['xr-dept', 'xr-course', 'xr-status'].forEach(function (i) { $('#' + i).addEventListener('change', loadRows); });
       $('#xr-csv').addEventListener('click', exportCsv); $('#xr-attempts').addEventListener('click', showAttempts); $('#xr-corr').addEventListener('click', showCorrections);
-      $('#xr-hold').addEventListener('click', toggleHold); window.NPXR = { refresh: refresh }; if (NP.initReleaseControl) await NP.initReleaseControl(sb);
+      
     } catch (e) { if (window.console) console.error(e); m.hidden = false; m.textContent = 'Something went wrong while loading the page. Please refresh.'; }
   });
 })();

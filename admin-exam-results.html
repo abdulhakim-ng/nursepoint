@@ -28,22 +28,7 @@
 <p class="hint" id="xr-acad-note" hidden></p>
 <div id="xr-stats" hidden><div class="stats"><div class="stat"><strong id="st-eligible">–</strong><span>Eligible</span></div><div class="stat"><strong id="st-completed">–</strong><span>Completed</span></div><div class="stat"><strong id="st-absent">–</strong><span>Absent</span></div><div class="stat"><strong id="st-passed">–</strong><span>Passed</span></div><div class="stat"><strong id="st-failed">–</strong><span>Failed</span></div><div class="stat"><strong id="st-rate">–</strong><span>Pass rate</span></div><div class="stat"><strong id="st-avg">–</strong><span>Average</span></div><div class="stat"><strong id="st-high">–</strong><span>Highest</span></div><div class="stat"><strong id="st-low">–</strong><span>Lowest</span></div></div><div class="row-actions" id="xr-dist" aria-label="Score distribution"></div></div>
 <div class="card" id="xr-ctl" hidden><h3>Result release</h3><p id="xr-rel"></p>
-<div id="rc" hidden>
-<div class="rc-status"><div><span class="rc-k">Status</span> <span class="chip" id="rc-state">-</span> <span class="chip chip-warn" id="rc-hold" hidden>ON HOLD</span></div>
-<div><span class="rc-k">Current release</span> <strong id="rc-current">-</strong></div><div><span class="rc-k">Last change</span> <span id="rc-last">-</span></div><div><span class="rc-k">E-mails</span> <span id="rc-emails">-</span></div></div>
-<div class="form-status" id="rc-msg" role="status" aria-live="polite" hidden></div>
-<div class="rc-tabs" role="group" aria-label="Release options"><button class="btn btn-navy btn-sm" type="button" id="rc-tab-a">A. Change release date/time</button><button class="btn btn-danger btn-sm" type="button" id="rc-tab-b">B. Release Now (Emergency Release)</button><button class="btn btn-outline btn-sm" type="button" id="rc-tab-c">C. Send Emergency Announcement</button></div>
-<div class="rc-panel" id="rc-a" hidden><p class="hint">Changing the date does NOT release results. Affected students are e-mailed the new date and time. The old date is kept in the history.</p>
-<div class="fgrid cols2"><div class="field"><label for="rc-new">New release date and time</label><input id="rc-new" type="datetime-local"></div><div class="field"><label for="rc-reason">Reason (shown to students, optional)</label><input id="rc-reason" type="text" maxlength="200"></div></div>
-<p class="hint" id="rc-a-note"></p><div class="row-actions"><button class="btn btn-navy btn-sm" type="button" id="rc-a-btn">Save new time and notify students</button></div></div>
-<div class="rc-panel" id="rc-b" hidden><p class="hint">Results become available to students immediately, even if the planned date has not arrived. The scheduled release is cancelled and students with results are e-mailed. Only possible once nobody can still sit the examination.</p>
-<p class="hint" id="rc-b-note"></p><div class="row-actions"><button class="btn btn-danger btn-sm" type="button" id="rc-b-btn">Release Now (Emergency Release)</button></div></div>
-<div class="rc-panel" id="rc-c" hidden><p class="hint">Sends an urgent e-mail to the students of this examination. Results stay unreleased and the release time does not change. The e-mail says clearly that results have NOT necessarily been released.</p>
-<div class="fgrid"><div class="field"><label for="rc-ann-title">Announcement title</label><input id="rc-ann-title" type="text" maxlength="120"></div><div class="field"><label for="rc-ann-msg">Message</label><textarea id="rc-ann-msg" rows="5" maxlength="2000"></textarea></div></div>
-<div id="rc-preview" hidden></div><div class="row-actions"><button class="btn btn-outline btn-sm" type="button" id="rc-c-preview">Preview e-mail</button><button class="btn btn-green btn-sm" type="button" id="rc-c-btn">Send announcement</button></div></div>
-<div class="row-actions"><button class="btn btn-outline btn-sm" type="button" id="rc-send">Send queued e-mails</button><button class="btn btn-outline btn-sm" type="button" id="rc-retry">Retry failed e-mails</button><button class="btn btn-outline btn-sm" type="button" id="rc-showlog">E-mail log</button></div>
-<div id="rc-log" hidden style="margin-top:10px"></div><div id="rc-history" style="margin-top:10px"></div></div>
-<div class="row-actions"><button class="btn btn-outline btn-sm" type="button" id="xr-hold" data-hold="0">Hold results</button><button class="btn btn-outline btn-sm" type="button" id="xr-attempts">Attempt history</button><button class="btn btn-outline btn-sm" type="button" id="xr-corr">Correction history</button></div>
+<div class="row-actions"><button class="btn btn-outline btn-sm" type="button" id="xr-attempts">Attempt history</button><button class="btn btn-outline btn-sm" type="button" id="xr-corr">Correction history</button></div>
 <div id="xr-extra" hidden style="margin-top:12px"></div></div>
 <p class="book-meta" id="xr-count" aria-live="polite"></p>
 <div style="margin-bottom:10px"><button class="btn btn-green btn-sm" type="button" id="xr-csv">Export CSV</button></div>
@@ -64,5 +49,5 @@
 <script src="assets/js/auth.js"></script>
 <script src="assets/js/books-data.js"></script>
 <script src="assets/js/main.js"></script>
-<script src="assets/js/academic-common.js"></script><script src="assets/js/courses-common.js"></script><script src="assets/js/exams-common.js"></script><script src="assets/js/cbt-common.js"></script><script src="assets/js/payments-common.js"></script><script src="assets/js/admin-release-control.js"></script><script src="assets/js/admin-exam-results.js"></script>
+<script src="assets/js/academic-common.js"></script><script src="assets/js/courses-common.js"></script><script src="assets/js/exams-common.js"></script><script src="assets/js/admin-exam-results.js"></script>
 </body></html>

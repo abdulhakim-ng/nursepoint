@@ -172,8 +172,7 @@ with sync_playwright() as p:
     chk('admin sees completed student and non-starters', 'Student One' in pg.inner_text('#xr-body') and 'Not started' in pg.inner_text('#xr-body'))
     chk('stats shown', pg.inner_text('#st-completed') == '1' and pg.inner_text('#st-eligible') == '3')
     chk('release status says not released', 'not released yet' in pg.inner_text('#xr-rel'))
-    pg.click('#rc-tab-b'); chk('Release Now is disabled while the exam can still be sat', pg.is_disabled('#rc-b-btn') and 'ended' in pg.inner_text('#rc-b-note'))
-    pg.click('#rc-tab-a'); pg.fill('#rc-new', inp(pg, 60)); pg.click('#rc-a-btn'); pg.click('#rc-confirm-ok'); pg.wait_for_function("document.querySelector('#rc-msg').textContent.length>0"); chk('early release time refused', 'after' in pg.inner_text('#rc-msg'))
+    chk('no Release Now / Reschedule controls exist (original scheduled release only)', pg.locator('#rc').count() == 0 and pg.locator('#rc-b-btn').count() == 0 and pg.locator('#rc-a-btn').count() == 0)
     with pg.expect_download() as dl: pg.click('#xr-csv')
     csv = open(dl.value.path(), encoding='utf-8-sig').read(); chk('CSV export has header and the student', csv.startswith('"Examination","Student"') and 'Student One' in csv and 'Student Two' in csv, csv[:200])
 
@@ -192,7 +191,7 @@ with sync_playwright() as p:
     # ---- admin: corrections, hold, history ----
     adm(pg, aid, 'admin-exam-results.html?exam=' + EX, '#admin-xr:not([hidden])'); pg.wait_for_selector('#xr-body tr')
     chk('absent status shown after closing', 'Absent' in pg.inner_text('#xr-body') and pg.inner_text('#st-absent') == '2')
-    chk('release status says released', 'RELEASED' in pg.inner_text('#xr-rel'))
+    chk('release status says released', 'released to students' in pg.inner_text('#xr-rel'))
     pg.select_option('#xr-status', 'absent'); pg.wait_for_timeout(300); chk('status filter works', pg.locator('#xr-body tr').count() == 2); pg.select_option('#xr-status', '')
     pg.wait_for_timeout(300); PROMPTS.extend(['90', 'Re-marked after panel review'])
     pg.click('#xr-body button:has-text("Correct")'); pg.wait_for_function("document.querySelector('#xr-msg').textContent.indexOf('corrected')>-1", timeout=4000)
@@ -200,10 +199,8 @@ with sync_playwright() as p:
     cr = dbget(pg)['excorr']; chk('correction audit: admin, reason, previous value', len(cr) == 1 and cr[0]['admin_id'] == aid and cr[0]['reason'].startswith('Re-marked') and cr[0]['previous_score'] is not None)
     pg.click('#xr-corr'); pg.wait_for_selector('#xr-extra:not([hidden])'); chk('correction history displayed', 'Re-marked after panel review' in pg.inner_text('#xr-extra') and 'Admin One' in pg.inner_text('#xr-extra'))
     pg.click('#xr-attempts'); pg.wait_for_function("document.querySelector('#xr-extra').textContent.indexOf('attempt 1')>-1"); chk('attempt history displayed with tab switches', 'tab switches' in pg.inner_text('#xr-extra'))
-    pg.click('#xr-hold'); pg.wait_for_function("document.querySelector('#xr-msg').textContent.indexOf('hold')>-1"); stu(pg, s1, 's1@t.test', 'my-results.html'); pg.wait_for_selector('#results:not([hidden])')
-    chk('hold hides released results from the student', pg.is_visible('#mr-empty'))
-    adm(pg, aid, 'admin-exam-results.html?exam=' + EX, '#admin-xr:not([hidden])'); pg.click('#xr-hold'); pg.wait_for_timeout(500); stu(pg, s1, 's1@t.test', 'my-results.html'); pg.wait_for_selector('.result-card')
-    chk('student sees the corrected mark after the hold is removed', '90' in pg.inner_text('.result-card'))
+    stu(pg, s1, 's1@t.test', 'my-results.html'); pg.wait_for_selector('.result-card')
+    chk('student sees the corrected mark after the correction', '90' in pg.inner_text('.result-card'))
 
     # ---- late-start window + upcoming + auto-submit ----
     adm(pg, aid, 'admin-exams.html', '#admin-x:not([hidden])'); pg.wait_for_selector('#x-body tr'); pg.click('#btn-new')
@@ -229,7 +226,7 @@ with sync_playwright() as p:
     # ---- admin: extra attempt, cancel, delete rules ----
     adm(pg, aid, 'admin-exams.html', '#admin-x:not([hidden])'); pg.wait_for_selector('#x-body tr'); chk('exam with attempts: delete not offered for published exams', pg.locator('#x-body tr', has_text='Medical Nursing').locator('text=Delete').count() == 0)
     pg.locator('#x-body tr', has_text='Medical Nursing').locator('text=Edit').click(); pg.wait_for_selector('#form-view:not([hidden])'); pg.wait_for_function("!document.querySelector('#x-locked').hidden")
-    chk('attempted exam: structural fields locked, notice shown', pg.is_disabled('#x-dur') and pg.is_disabled('#x-start') and pg.is_enabled('#x-title') and pg.is_enabled('#x-review') and pg.is_enabled('#x-release'))
+    chk('attempted exam: structural fields locked, notice shown', pg.is_disabled('#x-dur') and pg.is_disabled('#x-start') and pg.is_enabled('#x-title') and pg.is_enabled('#x-review') and pg.is_disabled('#x-release'))
     chk('attempted exam: no delete button', not pg.is_visible('#btn-delete'))
     pg.check('#x-review'); pg.click('#x-form button[type=submit]'); pg.wait_for_selector('#list-view:not([hidden])'); chk('limited edit saved (review enabled)', dbget(pg)['exams'][0]['show_review'] is True and dbget(pg)['exams'][0]['duration_minutes'] == 30)
     PROMPTS.extend(['s1@t.test', '1', 'Network failure during first attempt'])

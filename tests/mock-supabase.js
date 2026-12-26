@@ -259,7 +259,7 @@
   // ===== Stage 2: scheduled examinations + results (mirrors migrations 0016 / 0017) =====
   var EX_T = ['exams', 'exam_courses', 'exam_eligibility', 'exam_extra_attempts', 'exam_attempts', 'exam_attempt_questions', 'exam_audit_log', 'exam_results', 'result_corrections'];
   var EX_RPC = ['my_exams', 'get_exam_attempt', 'start_exam', 'save_exam_answer', 'clear_exam_answer', 'submit_exam', 'exam_focus_lost', 'admin_save_exam', 'admin_exam_question_pool', 'admin_set_exam_status', 'admin_delete_exam', 'admin_grant_extra_attempt',
-    'my_exam_results', 'get_exam_review', 'admin_exam_results', 'admin_exam_result_stats', 'admin_exam_attempts', 'admin_correct_result', 'admin_result_corrections', 'admin_set_result_release', 'admin_release_results_now'];
+    'my_exam_results', 'get_exam_review', 'admin_exam_results', 'admin_exam_result_stats', 'admin_exam_attempts', 'admin_correct_result', 'admin_result_corrections'];
   function exInit(d) { cbtInit(d); ['exams', 'examcourses', 'exelig', 'exextra', 'exatt', 'exaq', 'exaudit', 'exres', 'excorr'].forEach(function (k) { d[k] = d[k] || []; }); return d; }
   function exAudit(d, me, action, id, detail) { d.exaudit.push({ id: d.exaudit.length + 1, admin_id: me, action: action, entity: 'exam', entity_id: id, detail: detail || {}, created_at: new Date().toISOString() }); }
   function T(x) { return new Date(x).getTime(); }
@@ -269,7 +269,7 @@
     var list = d.exelig.filter(function (x) { return x.exam_id === e.id; }); if (list.length) return list.some(function (x) { return x.student_id === sid; });
     return (!e.department_id || e.department_id === p.department_id) && (!e.programme_id || e.programme_id === p.programme_id) && (!e.academic_level_id || e.academic_level_id === p.level_id) && (!e.semester_id || e.semester_id === p.semester_id);
   }
-  function exReleased(e) { return e.status === 'published' && !e.results_hold && Date.now() >= T(e.release_at); }
+  function exReleased(e) { return e.status === 'published' && Date.now() >= T(e.release_at); }
   function exPool(d, courseId, p) { return d.questions.filter(function (q) { var os = d.qopts.filter(function (o) { return o.question_id === q.id; });
     return q.status === 'published' && (q.usage || 'practice') !== 'practice' && q.course_id === courseId && os.length >= 2 && os.filter(function (o) { return o.is_correct; }).length === 1 &&
       (!p || ((!q.department_id || q.department_id === p.department_id) && (!q.programme_id || q.programme_id === p.programme_id) && (!q.academic_level_id || q.academic_level_id === p.level_id) && (!q.semester_id || q.semester_id === p.semester_id))); }); }
@@ -310,6 +310,7 @@
       if (name === 'admin_save_exam') {
         var p = args.p || {}, cs = p.courses || [], e0 = p.id && exam(p.id), has = !!(e0 && d.exatt.some(function (x) { return x.exam_id === e0.id; }));
         if (p.id && !e0) return er('P0002', 'exam_not_found', 404);
+        if (e0 && (e0.release_locked || e0.status !== 'draft') && p.release_at && T(p.release_at) !== T(e0.release_at)) return er('55000', 'release_locked', 409);
         if (!has) { if (!cs.length) return er('22023', 'exam_needs_courses'); var seen = {}; for (var i = 0; i < cs.length; i++) { var c = cs[i]; if (!c.course_id || !(c.question_count >= 1)) return er('22023', 'invalid_course_row'); if (!d.courses.some(function (x) { return x.id === c.course_id; })) return er('P0002', 'course_not_found', 404); if (seen[c.course_id]) return er('22023', 'duplicate_course'); seen[c.course_id] = 1; } }
         var ids = []; if (!has && p.student_emails) for (var j = 0; j < p.student_emails.length; j++) { var pr = d.profiles.filter(function (x) { return x.email.toLowerCase() === String(p.student_emails[j]).trim().toLowerCase(); })[0]; if (!pr) return er('P0002', 'unknown_student_email: ' + p.student_emails[j], 404); ids.push(pr.id); }
         if (has) { Object.assign(e0, { title: String(p.title == null ? e0.title : p.title).trim(), description: p.description != null ? p.description : e0.description, instructions: p.instructions != null ? p.instructions : e0.instructions, release_at: p.release_at || e0.release_at, show_review: p.show_review != null ? p.show_review : e0.show_review });
@@ -327,7 +328,7 @@
           var ecs = d.examcourses.filter(function (x) { return x.exam_id === e.id; }); for (var k = 0; k < ecs.length; k++) if (exPool(d, ecs[k].course_id, null).length < ecs[k].question_count) return er('23514', 'not_enough_questions');
           if (!ecs.length) return er('22023', 'exam_needs_courses'); }
         else if (args.p_status === 'draft' && d.exatt.some(function (x) { return x.exam_id === e.id; })) return er('23503', 'exam_has_attempts', 409);
-        e.status = args.p_status; if (args.p_status === 'cancelled') d.exatt.forEach(function (a) { if (a.exam_id === e.id && a.status === 'in_progress') exGrade(d, a, 'auto_submitted'); });
+        e.status = args.p_status; if (args.p_status !== 'draft') e.release_locked = true; if (args.p_status === 'cancelled') d.exatt.forEach(function (a) { if (a.exam_id === e.id && a.status === 'in_progress') exGrade(d, a, 'auto_submitted'); });
         exAudit(d, me, 'exam_status', e.id, { status: args.p_status }); save(d); return { data: null, error: null }; }
       if (name === 'admin_delete_exam') { if (d.exatt.some(function (x) { return x.exam_id === args.p_id; })) return er('23503', 'exam_has_attempts', 409); var had = d.exams.length; d.exams = d.exams.filter(function (x) { return x.id !== args.p_id; }); if (d.exams.length === had) return er('P0002', 'exam_not_found', 404);
         d.examcourses = d.examcourses.filter(function (x) { return x.exam_id !== args.p_id; }); d.exelig = d.exelig.filter(function (x) { return x.exam_id !== args.p_id; }); exAudit(d, me, 'exam_deleted', args.p_id); save(d); return { data: null, error: null }; }
@@ -358,11 +359,6 @@
         var pct = Math.round(10000 * ns / e3.total_marks) / 100; d.excorr.push({ exam_id: e3.id, student_id: r3.student_id, admin_id: me, reason: String(args.p_reason).trim(), previous_score: r3.score, previous_percentage: r3.percentage, previous_passed: r3.passed, new_score: ns, new_percentage: pct, new_passed: pct >= e3.pass_mark, created_at: new Date().toISOString() });
         Object.assign(r3, { score: ns, percentage: pct, passed: pct >= e3.pass_mark, corrected: true }); exAudit(d, me, 'result_corrected', e3.id, { student: r3.student_id }); save(d); return { data: null, error: null }; }
       if (name === 'admin_result_corrections') return { data: d.excorr.filter(function (c) { return c.exam_id === args.p_exam; }).map(function (c) { var p = myProfile(d, c.student_id) || {}, a = d.admins.filter(function (x) { return x.id === c.admin_id; })[0] || {}; return { student_name: p.full_name, email: p.email, admin: a.full_name || a.email, reason: c.reason, previous_score: c.previous_score, new_score: c.new_score, previous_passed: c.previous_passed, new_passed: c.new_passed, at: c.created_at }; }), error: null };
-      if (name === 'admin_set_result_release') { var e4 = exam(args.p_exam); if (!e4) return er('P0002', 'exam_not_found', 404); var cand = Object.assign({}, e4, { release_at: args.p_release_at || e4.release_at }); var b4 = chkExam(cand); if (b4) return er('23514', b4);
-        e4.release_at = cand.release_at; if (args.p_hold != null) e4.results_hold = args.p_hold; exAudit(d, me, 'result_release_set', e4.id); save(d); return { data: null, error: null }; }
-      if (name === 'admin_release_results_now') { var e5 = exam(args.p_exam); if (!e5) return er('P0002', 'exam_not_found', 404); if (e5.status !== 'published') return er('55000', 'exam_not_published', 409);
-        d.exatt.forEach(function (a) { if (a.exam_id === e5.id) exFinalize(d, a); }); if (exPhase(e5) !== 'closed' || d.exatt.some(function (a) { return a.exam_id === e5.id && a.status === 'in_progress'; })) return er('55000', 'exam_still_running', 409);
-        e5.release_at = new Date().toISOString(); e5.results_hold = false; exAudit(d, me, 'results_released_now', e5.id); save(d); return { data: null, error: null }; }
       return nf();
     }
     if (!me || !ap) return nf();
@@ -564,54 +560,6 @@
       .filter(function (x) { return x.pos <= e.hof_top_n; });
   }
   function hofName(e, q) { return e.hof_name_mode === 'full' ? q.full_name : e.hof_name_mode === 'display' ? (q.display_name || q.anon_id) : q.anon_id; }
-  /* ---- Results release control (migration 0021) SIMULATION ---- */
-  var RC_RPC = ['admin_reschedule_results', 'admin_emergency_release', 'admin_create_announcement', 'admin_release_overview', 'admin_email_log', 'admin_retry_failed_emails'];
-  function rcRpc(name, args, d, me, er) {
-    if (RC_RPC.indexOf(name) < 0) return null;
-    exInit(d); ['rcev', 'rcann', 'rcmail'].forEach(function (k) { d[k] = d[k] || []; });
-    if (!isAdmin(d)) return er('42501', 'not_authorized', 403);
-    var e = d.exams.filter(function (x) { return x.id === args.p_exam; })[0]; if (!e) return er('P0002', 'exam_not_found', 404);
-    function aud(scope) { return d.profiles.filter(function (p) { return p.email && exEligible(d, e, p.id) && (scope === 'all' || d.exres.some(function (r) { return r.exam_id === e.id && r.student_id === p.id; })); }); }
-    function enqueue(kind, ref, scope, payload) { var n = 0; aud(scope).forEach(function (p) { if (d.rcmail.some(function (m) { return m.kind === kind && m.ref_id === ref && m.student_id === p.id; })) return; d.n++; d.rcmail.push({ id: 'em' + d.n, kind: kind, ref_id: ref, exam_id: e.id, student_id: p.id, email: p.email, student_name: p.full_name, payload: payload, status: 'pending', attempts: 0, created_at: new Date().toISOString() }); n++; }); return n; }
-    function who() { var a = d.admins.filter(function (x) { return x.id === me; })[0] || {}; return a.full_name || a.email; }
-    function counts(f) { var o = {}; d.rcmail.filter(f).forEach(function (m) { o[m.status] = (o[m.status] || 0) + 1; }); return o; }
-    if (name === 'admin_release_overview') {
-      var rel = exReleased(e);
-      return { data: { exam_id: e.id, title: e.title, state: rel ? 'RELEASED' : (e.release_changes > 0 ? 'RESCHEDULED' : 'SCHEDULED'), release_at: e.release_at, hold: !!e.results_hold, phase: exPhase(e), release_changes: e.release_changes || 0, release_changed_at: e.release_changed_at || null, emergency_released_at: e.emergency_released_at || null,
-        audience_all: aud('all').length, audience_completed: aud('completed').length, email: counts(function (m) { return m.exam_id === e.id; }),
-        events: d.rcev.filter(function (v) { return v.exam_id === e.id; }).slice().reverse().map(function (v) { return Object.assign({}, v, { email: counts(function (m) { return m.exam_id === e.id && ((v.action === 'rescheduled' && m.kind === 'schedule_changed' && m.ref_id === String(v.id)) || (v.action === 'emergency_release' && m.kind === 'results_released')); }) }); }),
-        announcements: d.rcann.filter(function (a) { return a.exam_id === e.id; }).slice().reverse().map(function (a) { return Object.assign({}, a, { email: counts(function (m) { return m.kind === 'announcement' && m.ref_id === a.id; }) }); }) }, error: null };
-    }
-    if (name === 'admin_email_log') return { data: d.rcmail.filter(function (m) { return m.exam_id === e.id; }).map(function (m) { return { id: m.id, kind: m.kind, email: m.email, student_name: m.student_name, status: m.status, attempts: m.attempts, provider: m.provider || null, provider_message_id: m.provider_message_id || null, error: m.error || null }; }), error: null };
-    if (name === 'admin_retry_failed_emails') { var n0 = 0; d.rcmail.forEach(function (m) { if (m.exam_id === e.id && m.status === 'failed') { m.status = 'pending'; m.attempts = 0; n0++; } }); save(d); return { data: n0, error: null }; }
-    if (name === 'admin_reschedule_results') {
-      if (!args.p_release_at) return er('22023', 'invalid_input'); if (args.p_key) { var pv = d.rcev.filter(function (v) { return v.idem_key === args.p_key; })[0]; if (pv) return { data: { event_id: pv.id, queued: pv.recipients, duplicate: true }, error: null }; }
-      if (e.status !== 'published') return er('55000', 'exam_not_published', 409); if (exReleased(e)) return er('55000', 'already_released', 409);
-      if (T(args.p_release_at) <= Date.now() + 60000) return er('22023', 'release_time_not_future'); if (T(args.p_release_at) === T(e.release_at)) return er('22023', 'release_time_unchanged');
-      if (T(args.p_release_at) < T(e.end_at) + (e.late_window_enabled ? e.late_window_hours * 3600000 : 0)) return er('23514', 'ex_release');
-      var old = e.release_at; e.release_at = args.p_release_at; e.release_changes = (e.release_changes || 0) + 1; e.release_changed_at = new Date().toISOString();
-      d.n++; var ev = { id: d.n, exam_id: e.id, action: 'rescheduled', admin: who(), at: new Date().toISOString(), old_release_at: old, new_release_at: args.p_release_at, reason: args.p_reason || null, recipients: 0, idem_key: args.p_key || null };
-      ev.recipients = enqueue('schedule_changed', String(ev.id), 'all', { exam_title: e.title, previous_release_at: old, new_release_at: args.p_release_at, reason: args.p_reason || null }); d.rcev.push(ev);
-      exAudit(d, me, 'result_release_rescheduled', e.id, { old_release_at: old, new_release_at: args.p_release_at }); save(d); return { data: { event_id: ev.id, queued: ev.recipients, duplicate: false }, error: null };
-    }
-    if (name === 'admin_emergency_release') {
-      if (args.p_key) { var pv2 = d.rcev.filter(function (v) { return v.idem_key === args.p_key; })[0]; if (pv2) return { data: { event_id: pv2.id, queued: pv2.recipients, duplicate: true }, error: null }; }
-      if (e.status !== 'published') return er('55000', 'exam_not_published', 409); if (exReleased(e)) return er('55000', 'already_released', 409);
-      d.exatt.forEach(function (a) { if (a.exam_id === e.id) exFinalize(d, a); }); if (exPhase(e) !== 'closed' || d.exatt.some(function (a) { return a.exam_id === e.id && a.status === 'in_progress'; })) return er('55000', 'exam_still_running', 409);
-      var o2 = e.release_at; e.release_at = new Date().toISOString(); e.results_hold = false; e.emergency_released_at = e.release_at;
-      d.n++; var ev2 = { id: d.n, exam_id: e.id, action: 'emergency_release', admin: who(), at: e.release_at, old_release_at: o2, new_release_at: e.release_at, reason: null, recipients: 0, idem_key: args.p_key || null };
-      ev2.recipients = enqueue('results_released', e.id, 'completed', { exam_title: e.title }); d.rcev.push(ev2); exAudit(d, me, 'results_released_now', e.id, {}); save(d); return { data: { event_id: ev2.id, queued: ev2.recipients, duplicate: false }, error: null };
-    }
-    if (name === 'admin_create_announcement') {
-      var t = String(args.p_title || '').trim(), m = String(args.p_message || '').trim(); if (t.length < 3 || t.length > 120 || m.length < 10 || m.length > 2000) return er('22023', 'invalid_input');
-      if (args.p_key) { var pv3 = d.rcann.filter(function (a) { return a.idem_key === args.p_key; })[0]; if (pv3) return { data: { announcement_id: pv3.id, queued: pv3.recipients, duplicate: true }, error: null }; }
-      if (e.status !== 'published') return er('55000', 'exam_not_published', 409); if (!aud('all').length) return er('55000', 'no_recipients', 409);
-      d.n++; var an = { id: 'an' + d.n, exam_id: e.id, title: t, message: m, admin: who(), at: new Date().toISOString(), recipients: 0, idem_key: args.p_key || null };
-      an.recipients = enqueue('announcement', an.id, 'all', { exam_title: e.title, title: t, message: m }); d.rcann.push(an); exAudit(d, me, 'announcement_sent', e.id, {}); save(d); return { data: { announcement_id: an.id, queued: an.recipients, duplicate: false }, error: null };
-    }
-    return null;
-  }
-
   function c3Rpc(name, args, d, me, er) {
     if (C3_RPC.indexOf(name) < 0) return null;
     exInit(d); ['certs', 'certaudit', 'certvlog', 'hofprof'].forEach(function (k) { d[k] = d[k] || []; }); var adm = isAdmin(d), nf = function () { return er('42501', 'not_authorized', 403); }, e;
@@ -942,15 +890,6 @@
   async function invoke(name, opts) {
     var d = ensure(db()), me = uid(), b = (opts && opts.body) || {}; d.fn_calls.push({ name: name, body: b }); save(d);
     if (!me) return httpErr(401, { ok: false, error: 'not_authenticated', message: 'Please log in again.' });
-    if (name === 'send-notifications') {
-      exInit(d); d.rcmail = d.rcmail || []; if (!isAdmin(d)) return httpErr(403, { error: 'not_authorized' });
-      if (d.mail_not_configured) return httpErr(503, { error: 'email_not_configured' });
-      var sent = 0, fail = 0, retry = 0, proc = 0;
-      d.rcmail.forEach(function (m) { if (m.status !== 'pending' || (b.exam_id && m.exam_id !== b.exam_id)) return; proc++; m.attempts++;
-        if (d.mail_fail && d.mail_fail.indexOf(m.email) > -1) { if (d.mail_fail_permanent || m.attempts >= 5) { m.status = 'failed'; m.error = 'HTTP 400'; fail++; } else { m.status = 'pending'; m.error = 'HTTP 503'; retry++; } }
-        else { m.status = 'sent'; m.provider = 'mock'; m.provider_message_id = 'mock-' + m.id; sent++; } });
-      save(d); return { data: { processed: proc, sent: sent, will_retry: retry, failed: fail }, error: null };
-    }
     if (name === 'paystack-initialize') {
       var UU = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if (!UU.test(b.book_id || '') || ['read_online', 'download'].indexOf(b.purchase_type) < 0) return httpErr(400, { ok: false, error: 'invalid_request', message: 'Invalid request.' });
@@ -1079,7 +1018,6 @@
       ensure(d);
       var ap = activeStudent(d, me), prof = me && myProfile(d, me), nowIso = new Date().toISOString();
       function er(code, m, st) { return { data: null, error: err(code, m, st || 400) }; }
-      var rc = rcRpc(name, args || {}, d, me, er); if (rc) return rc;
       var c3 = c3Rpc(name, args || {}, d, me, er); if (c3) return c3;
       var p6 = placementRpc(name, args || {}, d, me, er); if (p6) return p6;
       var cb = cbtRpc(name, args || {}, d, me, er); if (cb) return cb;
