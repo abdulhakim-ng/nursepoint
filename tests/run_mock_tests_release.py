@@ -1,6 +1,7 @@
 """
-NursePoint Academy - Results Release Control + e-mail FRONTEND tests using a MOCKED Supabase (tests/mock-supabase.js) that SIMULATES migration 0021
-and the send-notifications function. SIMULATED e-mail only: NO real e-mail is sent and nothing here proves real delivery. NOT real Supabase.
+NursePoint Academy - RESTORED ORIGINAL results release: FRONTEND tests using a MOCKED Supabase (tests/mock-supabase.js).
+Checks that the release-control panel, Release Now, Reschedule, Hold and e-mail UI are gone, release time is shown to students, and release_at is locked after publish.
+NOT real Supabase.
 Run:  python3 tests/run_mock_tests_release.py
 """
 import os, sys, json, base64, threading, functools, http.server, re
@@ -102,94 +103,51 @@ def seed_rc(pg):
     return aid, s1, s2, s3
 def rpc_as(pg, name, args):
     return pg.evaluate("async ([n,a])=>{const r=await NP.client().rpc(n,a);return {code:r.error&&r.error.code,msg:r.error&&r.error.message,data:r.data}}", [name, args])
-def wait_msg(pg, sub=None):
-    try: pg.wait_for_function("document.querySelector('#rc-msg').textContent.length>0 " + (f"&& document.querySelector('#rc-msg').textContent.indexOf({json.dumps(sub)})>-1" if sub else ''), timeout=6000)
-    except Exception: pass
-    return pg.inner_text('#rc-msg')
-def open_admin(pg, aid):
-    login_token(pg, aid, 'admin@t.test'); pg.goto(BASE + 'admin-exam-results.html?exam=ex-rc'); pg.wait_for_selector('#admin-xr:not([hidden])'); pg.wait_for_selector('#rc:not([hidden])'); pg.wait_for_function("document.querySelector('#rc-state').textContent!=='-'")
-
 with sync_playwright() as p:
-    br = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
-    c = ctx(br, w=1000, touch=False); pg = c.new_page(); errs = js_errors(pg); aid, s1, s2, s3 = seed_rc(pg)
-    # ---- access ----
-    login_token(pg, s1, 's1@t.test'); pg.goto(BASE + 'my-results.html'); pg.wait_for_selector('#results:not([hidden])'); chk('before release the student sees no result', pg.is_visible('#mr-empty'))
-    for n, a in [('admin_reschedule_results', {'p_exam': 'ex-rc', 'p_release_at': '2030-01-01T00:00:00Z'}), ('admin_emergency_release', {'p_exam': 'ex-rc'}), ('admin_create_announcement', {'p_exam': 'ex-rc', 'p_title': 'Hello there', 'p_message': 'A long enough message'}), ('admin_release_overview', {'p_exam': 'ex-rc'}), ('admin_email_log', {'p_exam': 'ex-rc'})]:
-        r = rpc_as(pg, n, a); chk(f'student is refused by {n}', r['code'] == '42501', str(r))
-    st = pg.evaluate("async()=>{const r=await NP.client().functions.invoke('send-notifications',{body:{}});return r.error&&r.error.context&&r.error.context.status}"); chk('student cannot trigger the e-mail sender', st == 403, str(st))
-    pg.goto(BASE + 'admin-exam-results.html'); pg.wait_for_timeout(1000); chk('student cannot see the admin results page or the release panel', not pg.is_visible('#admin-xr') and not pg.is_visible('#rc'))
-
-    # ---- panel basics ----
-    open_admin(pg, aid)
-    chk('status SCHEDULED, current release time, "never changed", no e-mails', pg.inner_text('#rc-state') == 'SCHEDULED' and pg.inner_text('#rc-last') == 'Never changed' and pg.inner_text('#rc-emails') == 'No e-mails' and len(pg.inner_text('#rc-current')) > 10)
-    labels = [pg.inner_text(i) for i in ('#rc-tab-a', '#rc-tab-b', '#rc-tab-c')]
-    chk('three clearly labelled options', labels == ['A. Change release date/time', 'B. Release Now (Emergency Release)', 'C. Send Emergency Announcement'], str(labels))
-    chk('panels are collapsed until chosen (not overcrowded)', not pg.is_visible('#rc-a') and not pg.is_visible('#rc-b') and not pg.is_visible('#rc-c'))
-
-    # ---- OPTION A ----
-    pg.click('#rc-tab-a'); pg.wait_for_selector('#rc-a:not([hidden])'); chk('option A explains that releasing does not happen', 'does NOT release' in pg.inner_text('#rc-a'))
+    br = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox']); c = ctx(br, w=1000, touch=False); pg = c.new_page(); errs = js_errors(pg)
+    aid, s1, s2, s3 = seed_rc(pg)
+    # ---- results page: no override controls ----
+    login_token(pg, aid, 'admin@t.test'); pg.goto(BASE + 'admin-exam-results.html?exam=ex-rc'); pg.wait_for_selector('#admin-xr:not([hidden])'); pg.wait_for_selector('#xr-body tr')
+    html = pg.content()
+    chk('no release-control panel on the admin results page', pg.locator('#rc').count() == 0 and 'rc-tab' not in html)
+    txt = pg.inner_text('#admin-xr').lower()
+    chk('no Release Now / Reschedule / Change release time / Hold / announcement / e-mail text', not any(w in txt for w in ('release now', 'reschedule', 'change release', 'hold results', 'announcement', 'e-mail', 'email')), txt[:300])
+    btns = [b.lower() for b in pg.eval_on_selector_all('#admin-xr button, #admin-xr a.btn', 'e=>e.map(x=>x.textContent.trim())')]
+    chk('no hold button and no release buttons', pg.locator('#xr-hold').count() == 0 and not any('release' in b or 'hold' in b for b in btns), str(btns))
+    chk('release status text states the scheduled automatic release', 'scheduled time' in pg.inner_text('#xr-rel') or 'released to students' in pg.inner_text('#xr-rel'), pg.inner_text('#xr-rel'))
+    chk('admin results table still shows student results', 'Student One' in pg.inner_text('#xr-body'))
+    # ---- removed server functions are gone from the client ----
+    for fn in ('admin_reschedule_results', 'admin_emergency_release', 'admin_release_results_now', 'admin_set_result_release', 'admin_create_announcement'):
+        r = rpc_as(pg, fn, {'p_exam': 'ex-rc'}); chk(f'{fn} is not available', r['data'] is None and r['code'] is not None, str(r))
+    chk('Edge Function send-notifications is not called by any page', 'send-notifications' not in open(os.path.join(ROOT, 'assets/js/admin-exam-results.js')).read())
+    # ---- exam form: draft editable, published locked ----
+    dbmut(pg, "d.exams.push(Object.assign({}, d.exams[0], {id:'ex-draft', title:'Draft Exam', status:'draft', release_at:new Date(Date.now()+90*86400000).toISOString()})); d.exams[0].status='published'")
+    login_token(pg, aid, 'admin@t.test'); pg.goto(BASE + 'admin-exams.html'); pg.wait_for_selector('#admin-x:not([hidden])'); pg.wait_for_selector('#x-body tr')
+    pg.locator('#x-body tr', has_text='Draft Exam').locator('text=Edit').click(); pg.wait_for_selector('#x-release')
+    chk('draft exam: release time field is editable, no lock hint', not pg.is_disabled('#x-release') and not pg.is_visible('#x-release-locked'))
+    chk('form explains when results are released', 'release' in pg.inner_text('#form-view').lower())
+    pg.goto(BASE + 'admin-exams.html'); pg.wait_for_selector('#admin-x:not([hidden])'); pg.wait_for_selector('#x-body tr')
+    pg.locator('#x-body tr', has_text='Anatomy Final Exam').locator('text=Edit').click(); pg.wait_for_selector('#x-release')
+    chk('published exam: release time field is locked and hint shown', pg.is_disabled('#x-release') and pg.is_visible('#x-release-locked'))
     orig = dbget(pg)['exams'][0]['release_at']
-    pg.fill('#rc-new', inp(pg, -60)); pg.click('#rc-a-btn'); pg.click('#rc-confirm-ok'); t = wait_msg(pg); chk('release time in the past is refused (cannot release by rescheduling)', 'future' in t, t)
-    chk('nothing changed after the refused attempt', dbget(pg)['exams'][0]['release_at'] == orig and not dbget(pg).get('rcev') and not dbget(pg).get('rcmail'))
-    # e-mail failure: s2's address fails temporarily
-    dbmut(pg, "d.mail_fail=['s2@t.test']")
-    pg.fill('#rc-new', inp(pg, 5 * 24 * 60)); pg.fill('#rc-reason', 'Marking is not finished'); pg.click('#rc-a-btn')
-    pg.wait_for_selector('#rc-confirm-ok'); mt = pg.inner_text('.modal'); chk('confirmation shows exam, current and new time, and says results are not released', 'Anatomy Final Exam' in mt and 'Current release' in mt and 'New release' in mt and 'will NOT be released' in mt and '3 students' in mt, mt)
-    pg.click('#rc-confirm-cancel'); chk('cancelling changes nothing', dbget(pg)['exams'][0]['release_at'] == orig)
-    pg.click('#rc-a-btn'); pg.click('#rc-confirm-ok'); t = wait_msg(pg, 'Release time updated'); d = dbget(pg)
-    chk('release time saved, update confirmed on screen, e-mails reported honestly (accepted != delivered)', d['exams'][0]['release_at'] != orig and '3 e-mails queued' in t and '2 accepted' in t and '1 will be retried' in t and 'does not prove delivery' in t, t)
-    ev = d['rcev'][0]; chk('original schedule preserved in the history (old, new, admin, reason)', ev['old_release_at'] == orig and ev['new_release_at'] == d['exams'][0]['release_at'] and ev['admin'] == 'Admin One' and ev['reason'] == 'Marking is not finished')
-    chk('audit log recorded the change', any(a['action'] == 'result_release_rescheduled' and a['detail']['old_release_at'] == orig for a in d['exaudit']))
-    pg.wait_for_function("document.querySelector('#rc-state').textContent==='RESCHEDULED'")
-    chk('status RESCHEDULED, last change shown, release history lists old and new time', pg.inner_text('#rc-state') == 'RESCHEDULED' and '1 change' in pg.inner_text('#rc-last') and 'changed the release time from' in pg.inner_text('#rc-history'))
-    mails = [m for m in d['rcmail'] if m['kind'] == 'schedule_changed']; chk('one schedule-changed e-mail per eligible student (3)', len(mails) == 3 and len({m['student_id'] for m in mails}) == 3 and all(m['payload']['previous_release_at'] == orig for m in mails))
-    chk('e-mail status line shows sent and pending counts', '2 sent' in pg.inner_text('#rc-emails') and '1 pending' in pg.inner_text('#rc-emails'), pg.inner_text('#rc-emails'))
-    pg.click('#rc-send'); t = wait_msg(pg, 'accepted'); chk('"Send queued e-mails" never re-sends the 2 already sent', dbget(pg)['rcmail'][0]['attempts'] == 1 and [m['status'] for m in dbget(pg)['rcmail']].count('sent') == 2)
-    for _ in range(6): dbmut(pg, "d.rcmail.forEach(m=>{if(m.status==='pending')m.next=0})"); pg.click('#rc-send'); pg.wait_for_timeout(200)
-    chk('after repeated temporary failures the e-mail ends FAILED (not retried forever)', [m['status'] for m in dbget(pg)['rcmail'] if m['email'] == 's2@t.test'] == ['failed'])
-    dbmut(pg, "d.mail_fail=[]"); pg.click('#rc-retry'); t = wait_msg(pg, 'put back'); chk('admin can retry failed e-mails, then they are sent', all(m['status'] == 'sent' for m in dbget(pg)['rcmail']) and '1 failed e-mails put back' in t, t)
-    pg.click('#rc-showlog'); pg.wait_for_selector('#rc-log p'); lg = pg.inner_text('#rc-log'); chk('e-mail log shows type, recipient, status and provider id (admin only)', 'Schedule changed' in lg and 's2@t.test' in lg and 'SENT' in lg and 'mock-em' in lg)
-    pg.fill('#rc-new', inp(pg, 6 * 24 * 60)); pg.click('#rc-a-btn'); pg.click('#rc-confirm-ok'); wait_msg(pg, 'Release time updated'); chk('a second change is also recorded (2 changes, 2 history rows)', len(dbget(pg)['rcev']) == 2 and '2 changes' in pg.inner_text('#rc-last'))
-    pg.goto(BASE + 'my-results.html'); login_token(pg, s1, 's1@t.test'); pg.goto(BASE + 'my-results.html'); pg.wait_for_selector('#results:not([hidden])'); chk('student still sees NO results after rescheduling', pg.is_visible('#mr-empty'))
-
-    # ---- OPTION C ----
-    open_admin(pg, aid); pg.click('#rc-tab-c'); pg.wait_for_selector('#rc-c:not([hidden])'); chk('option C explains that results stay unreleased', 'stay unreleased' in pg.inner_text('#rc-c'))
-    rel_before = dbget(pg)['exams'][0]['release_at']
-    pg.click('#rc-c-preview'); chk('preview refuses an empty announcement', 'Write a title' in pg.inner_text('#rc-preview'))
-    pg.fill('#rc-ann-title', 'Helpdesk closed Friday'); pg.fill('#rc-ann-msg', 'Please note the helpdesk is closed on Friday.\n\nContact your class representative instead.'); pg.click('#rc-c-preview')
-    pv = pg.inner_text('#rc-preview'); chk('preview shows academy, title, message and the "does NOT mean released" statement', 'NURSEPOINT ACADEMY' in pv and 'Helpdesk closed Friday' in pv and 'class representative' in pv and 'does NOT mean that examination results have been released' in pv, pv)
-    pg.click('#rc-c-btn'); pg.wait_for_selector('.modal'); mt = pg.inner_text('.modal'); chk('confirmation shows the number of recipients and that results stay unreleased', 'Recipients: 3 students' in mt and 'UNRELEASED' in mt, mt)
-    pg.click('#rc-confirm-cancel'); chk('cancel sends nothing', not dbget(pg).get('rcann'))
-    pg.click('#rc-c-btn'); pg.click('#rc-confirm-ok'); t = wait_msg(pg, 'Announcement recorded'); d = dbget(pg)
-    chk('announcement recorded with admin and recipients, e-mails queued and sent', len(d['rcann']) == 1 and d['rcann'][0]['recipients'] == 3 and d['rcann'][0]['admin'] == 'Admin One' and len([m for m in d['rcmail'] if m['kind'] == 'announcement']) == 3 and '3 accepted' in t, t)
-    chk('release time UNCHANGED and results still UNRELEASED after the announcement', d['exams'][0]['release_at'] == rel_before and not d['exams'][0].get('emergency_released_at'))
-    chk('announcement history shows title, recipients and e-mail status', 'Helpdesk closed Friday' in pg.inner_text('#rc-history') and '3 students' in pg.inner_text('#rc-history'))
-    chk('form is cleared after sending (no accidental second send)', pg.input_value('#rc-ann-title') == '' and pg.input_value('#rc-ann-msg') == '')
-    dbmut(pg, "d.mail_not_configured=true"); pg.fill('#rc-ann-title', 'Second notice'); pg.fill('#rc-ann-msg', 'Another important notice for everybody.'); pg.click('#rc-c-btn'); pg.click('#rc-confirm-ok'); t = wait_msg(pg, 'Announcement recorded')
-    chk('when e-mail is not configured the screen says e-mails are queued and NOT sent', 'NOT sent yet' in t and 'not configured' in t, t); dbmut(pg, "d.mail_not_configured=false")
-    pg.goto(BASE + 'my-results.html'); login_token(pg, s1, 's1@t.test'); pg.goto(BASE + 'my-results.html'); pg.wait_for_selector('#results:not([hidden])'); chk('student still sees NO results after announcements', pg.is_visible('#mr-empty'))
-
-    # ---- OPTION B ----
-    open_admin(pg, aid); pg.click('#rc-tab-b'); pg.wait_for_selector('#rc-b:not([hidden])'); chk('emergency button is clearly visible and enabled once the exam is closed', pg.inner_text('#rc-b-btn') == 'Release Now (Emergency Release)' and not pg.is_disabled('#rc-b-btn'))
-    pg.click('#rc-b-btn'); pg.wait_for_selector('.modal'); mt = pg.inner_text('.modal')
-    chk('confirmation shows the exam title, number of students, and explains immediate availability', 'Release Now (Emergency Release)' in mt and 'Anatomy Final Exam' in mt and 'who will be e-mailed: 2' in mt and 'IMMEDIATELY' in mt, mt)
-    pg.click('#rc-confirm-cancel'); chk('cancel releases nothing', pg.inner_text('#rc-state') == 'RESCHEDULED' and not dbget(pg).get('rcev')[-1]['action'] == 'emergency_release')
-    pg.click('#rc-b-btn'); pg.click('#rc-confirm-ok'); t = wait_msg(pg, 'Results released'); d = dbget(pg)
-    chk('results released at once, status RELEASED, e-mails sent only to students with results (2)', pg.inner_text('#rc-state') == 'RELEASED' and len([m for m in d['rcmail'] if m['kind'] == 'results_released']) == 2 and '2 e-mails queued' in t and 'accepted' in t, t)
-    chk('release recorded (admin, time, exam id, action) in the release history and the audit log', d['rcev'][-1]['action'] == 'emergency_release' and d['rcev'][-1]['admin'] == 'Admin One' and d['rcev'][-1]['exam_id'] == 'ex-rc' and any(a['action'] == 'results_released_now' and a['entity_id'] == 'ex-rc' and a['admin_id'] == aid for a in d['exaudit']))
-    chk('both change and release buttons are disabled afterwards (no duplicate release)', pg.is_disabled('#rc-a-btn') and pg.is_disabled('#rc-b-btn'))
-    r = rpc_as(pg, 'admin_emergency_release', {'p_exam': 'ex-rc'}); chk('a second release attempt is refused by the server', r['code'] == '55000' and 'already_released' in r['msg'], str(r))
-    r = rpc_as(pg, 'admin_reschedule_results', {'p_exam': 'ex-rc', 'p_release_at': '2031-01-01T00:00:00Z'}); chk('rescheduling after release is refused', r['code'] == '55000', str(r))
-    chk('still exactly 2 release e-mails after the retries', len([m for m in dbget(pg)['rcmail'] if m['kind'] == 'results_released']) == 2)
-    pg.goto(BASE + 'my-results.html'); login_token(pg, s1, 's1@t.test'); pg.goto(BASE + 'my-results.html'); pg.wait_for_selector('.result-card'); chk('student sees the result immediately after the emergency release', '80' in pg.inner_text('.result-card'))
-    login_token(pg, s3, 's3@t.test'); pg.goto(BASE + 'my-results.html'); pg.wait_for_selector('#results:not([hidden])'); chk('student without a result sees nothing', pg.is_visible('#mr-empty'))
-    chk('students never receive other students e-mail addresses (no e-mail data reachable by a student)', rpc_as(pg, 'admin_email_log', {'p_exam': 'ex-rc'})['code'] == '42501')
-
-    # ---- mobile ----
-    c2 = ctx(br, w=390); m = c2.new_page(); me = js_errors(m); m.goto(BASE + 'login.html'); m.evaluate("(db)=>localStorage.setItem('mock_db',db)", pg.evaluate("localStorage.getItem('mock_db')"))
-    login_token(m, aid, 'admin@t.test'); m.goto(BASE + 'admin-exam-results.html?exam=ex-rc'); m.wait_for_selector('#rc:not([hidden])'); m.click('#rc-tab-c'); m.fill('#rc-ann-title', 'Mobile check'); m.fill('#rc-ann-msg', 'Checking the layout on a phone screen.'); m.click('#rc-c-preview')
-    chk('mobile 390px: no horizontal overflow with the announcement panel and preview open', not overflow(m)); m.screenshot(path=os.path.join(HERE, 'screenshot-release-control-390.png'), full_page=False)
-    m.click('#rc-c-btn'); m.wait_for_selector('.modal'); chk('mobile: confirmation dialog fits the screen', m.evaluate("(()=>{const r=document.querySelector('.modal').getBoundingClientRect();return r.left>=0&&r.right<=window.innerWidth})()")); m.click('#rc-confirm-cancel')
-    chk('no JavaScript errors', not errs and not me, str(errs + me))
+    pg.evaluate("document.querySelector('#x-release').disabled=false"); pg.fill('#x-release', inp(pg, 7 * 24 * 60))
+    pg.click('#x-form button[type=submit]'); pg.wait_for_timeout(700)
+    chk('tampering with the locked field does not change the stored release time', dbget(pg)['exams'][0]['release_at'] == orig)
+    # direct RPC attempt (server rule, simulated)
+    r = rpc_as(pg, 'admin_save_exam', {'p': {'id': 'ex-rc', 'release_at': new_iso if (new_iso := pg.evaluate("new Date(Date.now()+9*86400000).toISOString()")) else None}})
+    chk('direct save with a different release_at on a published exam is refused (release_locked)', r['code'] == '55000' and 'release_locked' in (r['msg'] or ''), str(r))
+    chk('release time unchanged after direct attempt', dbget(pg)['exams'][0]['release_at'] == orig)
+    # ---- student side: release date shown, results hidden until then ----
+    dbmut(pg, "const e=d.exams[0]; e.start_at=new Date(Date.now()-5000*60000).toISOString(); e.end_at=new Date(Date.now()-4000*60000).toISOString(); e.release_at=new Date(Date.now()+3*86400000).toISOString(); e.status='published'")
+    dbmut(pg, f"d.exelig.push({{exam_id:'ex-rc',student_id:{json.dumps(s1)}}}); d.exatt.push({{id:'a1',exam_id:'ex-rc',student_id:{json.dumps(s1)},attempt_no:1,window_used:'main',started_at:new Date().toISOString(),deadline:new Date().toISOString(),submitted_at:new Date().toISOString(),status:'submitted',total:10,correct:8,score:80,percentage:80,passed:true,focus_losses:0}})")
+    stu(pg, s1, 's1@t.test', 'exams.html'); pg.wait_for_timeout(600)
+    ex = pg.inner_text('#exams')
+    chk('student sees the scheduled release date after completing', 'Results will be released on' in ex or 'released on' in ex.lower() or 'Submitted' in ex, ex[:300])
+    stu(pg, s1, 's1@t.test', 'my-results.html'); pg.wait_for_timeout(500)
+    chk('student cannot see results before the scheduled time', pg.locator('.result-card').count() == 0)
+    dbmut(pg, "d.exams[0].release_at=new Date(Date.now()-60000).toISOString()")
+    stu(pg, s1, 's1@t.test', 'my-results.html'); pg.wait_for_timeout(600)
+    chk('results appear automatically once the scheduled time has passed', pg.locator('.result-card').count() >= 1)
+    chk('no JavaScript errors', not errs, str(errs))
     br.close()
 bad = [r for r in R if not r[1]]; print(f'\n{len(R)-len(bad)}/{len(R)} checks passed'); sys.exit(1 if bad else 0)

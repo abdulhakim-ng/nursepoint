@@ -47,6 +47,7 @@
     if (c) { s.value = c.course_id; n.value = c.question_count; upd(); } row.appendChild(s); row.appendChild(n); row.appendChild(hint); row.appendChild(rm); return row;
   }
   function readCourses() { var out = []; $('#x-courses').querySelectorAll('.course-row').forEach(function (r) { var s = r.querySelector('select').value, n = r.querySelector('input').value.trim(); if (s || n) out.push({ course_id: s, question_count: /^\d+$/.test(n) ? Number(n) : 0 }); }); return out; }
+  var relLocked = false;
   function setLocked(on) {
     locked = on; $('#x-locked').hidden = !on;
     ['x-dept', 'x-prog', 'x-alevel', 'x-sem', 'x-start', 'x-end', 'x-late', 'x-lateh', 'x-dur', 'x-marks', 'x-pass', 'x-attempts', 'x-rule', 'x-shq', 'x-sho', 'x-students', 'x-addcourse'].forEach(function (i) { var e = $('#' + i); if (e) e.disabled = on; });
@@ -58,7 +59,7 @@
     $('#x-dept').value = d.department_id && byId[d.department_id] ? byId[d.department_id].slug : '';
     if (acctx) { acctx.refresh(); $('#x-prog').value = d.programme_id || ''; $('#x-prog').dispatchEvent(new Event('change')); if (d.academic_level_id) { $('#x-alevel').value = d.academic_level_id; $('#x-alevel').dispatchEvent(new Event('change')); } if (d.semester_id) $('#x-sem').value = d.semester_id; }
     $('#x-start').value = NP.toLocalInput(d.start_at); $('#x-end').value = NP.toLocalInput(d.end_at); $('#x-late').checked = x ? !!d.late_window_enabled : true; $('#x-lateh').value = d.late_window_hours || 24;
-    $('#x-dur').value = d.duration_minutes || 60; $('#x-marks').value = d.total_marks || 100; $('#x-pass').value = d.pass_mark || 50; $('#x-release').value = NP.toLocalInput(d.release_at);
+    $('#x-dur').value = d.duration_minutes || 60; $('#x-marks').value = d.total_marks || 100; $('#x-pass').value = d.pass_mark || 50; $('#x-release').value = NP.toLocalInput(d.release_at); relLocked = !!(x && (x.status !== 'draft' || x.release_locked)); $('#x-release').disabled = relLocked; $('#x-release-locked').hidden = !relLocked;
     $('#x-attempts').value = d.max_attempts || 1; $('#x-rule').value = d.scoring_rule || 'best'; $('#x-shq').checked = x ? !!d.shuffle_questions : true; $('#x-sho').checked = x ? !!d.shuffle_options : true; $('#x-review').checked = !!d.show_review;
     var box = $('#x-courses'); box.textContent = ''; $('#x-students').value = '';
     var pr = await sb.rpc('admin_exam_question_pool'); pool = {}; (pr.data || []).forEach(function (p) { pool[p.course_id] = p.available; });
@@ -76,7 +77,7 @@
   H.exam = async function (form) {
     var fe = $('#x-err'); fe.textContent = '';
     var title = $('#x-title').value.trim(); if (title.length < 3) { fe.textContent = 'Write the examination title (at least 3 characters).'; return; }
-    var start = NP.fromLocalInput($('#x-start').value), end = NP.fromLocalInput($('#x-end').value), rel = NP.fromLocalInput($('#x-release').value);
+    var start = NP.fromLocalInput($('#x-start').value), end = NP.fromLocalInput($('#x-end').value), rel = relLocked && editing ? editing.release_at : NP.fromLocalInput($('#x-release').value);
     if (!start || !end) { fe.textContent = 'Choose the scheduled start and closing date and time.'; return; } if (new Date(end) <= new Date(start)) { fe.textContent = 'The closing time must be after the start time.'; return; }
     if (!rel) { fe.textContent = 'Choose the result release date and time.'; return; }
     var errs = [intv('x-dur', 1, 600, 'Duration (minutes)'), intv('x-marks', 1, 10000, 'Total marks'), intv('x-pass', 1, 100, 'Pass mark'), intv('x-attempts', 1, 10, 'Attempts'), $('#x-late').checked ? intv('x-lateh', 1, 168, 'Late window (hours)') : ''].filter(Boolean);

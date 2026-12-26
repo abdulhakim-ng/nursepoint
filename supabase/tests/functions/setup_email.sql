@@ -75,6 +75,7 @@ update public.profiles set account_status = 'deactivated' where email = 'f@test.
 \i ../migrations/0019_certificates.sql
 \i ../migrations/0020_hall_of_fame.sql
 \i ../migrations/0021_results_release_control.sql
+\i ../migrations/0022_restore_original_release.sql
 
 create function t.a()   returns uuid language sql immutable as $$ select 'a0000000-0000-0000-0000-00000000000a'::uuid $$;
 create function t.b()   returns uuid language sql immutable as $$ select 'b0000000-0000-0000-0000-00000000000b'::uuid $$;
@@ -120,6 +121,6 @@ select t.act_super();
 insert into public.exams (title, start_at, end_at, late_window_enabled, release_at, status, pass_mark, total_marks) values ('Mail exam', now() - interval '3 days', now() - interval '2 days', false, now() + interval '3 days', 'published', 50, 100);
 select t.mkres((select id from public.exams where title = 'Mail exam'), t.a(), 90); select t.mkres((select id from public.exams where title = 'Mail exam'), t.b(), 70);
 select t.mkres((select id from public.exams where title = 'Mail exam'), t.g(), 80); select t.mkres((select id from public.exams where title = 'Mail exam'), t.c(), 40);
-select t.act_as(t.adm());
-select public.admin_emergency_release((select id from public.exams where title = 'Mail exam'));
+-- (admin_emergency_release was removed by 0022; the e-mail functions are inactive in production, so the tests enqueue directly)
 select t.act_super();
+select private.enqueue_emails('results_released', (select id from public.exams where title = 'Mail exam'), (select id::text from public.exams where title = 'Mail exam'), 'completed', '{"exam_title":"Mail exam"}');

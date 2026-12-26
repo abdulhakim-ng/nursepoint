@@ -512,13 +512,3 @@ textarea{width:100%;min-height:110px;font:inherit;padding:.6em .8em;border:1px s
   body.printing-cert #print-root img{display:block;width:100%;height:auto}
   @page{size:A4 landscape;margin:0}
 }
-
-/* Results release control (admin) */
-.rc-status{display:grid;gap:6px;margin:8px 0 12px}.rc-k{display:inline-block;min-width:112px;color:#5b6b85;font-size:.85rem}
-.rc-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.rc-tabs .btn{flex:1 1 220px}
-.rc-panel{border:1px solid #d5dde8;border-left:4px solid var(--gold);border-radius:8px;padding:12px;margin:8px 0;background:#fbfcfe}
-.modal-back{position:fixed;inset:0;background:rgba(7,29,68,.6);display:flex;align-items:center;justify-content:center;padding:14px;z-index:1000}
-.modal{background:#fff;border-radius:10px;max-width:480px;width:100%;max-height:90vh;overflow:auto;padding:18px;border-top:6px solid var(--navy)}
-.modal h3{margin:0 0 10px;color:var(--navy)}.modal p{margin:6px 0}
-.mail-preview{border:1px solid #d5dde8;border-radius:8px;overflow:hidden;max-width:560px}.mp-head{background:var(--navy);color:#fff;font-weight:700;padding:12px 14px;border-bottom:4px solid var(--green)}
-.mp-body{padding:12px 14px}.mp-note{background:#fff7dc;border-left:4px solid var(--gold);padding:8px 10px;color:var(--navy)}

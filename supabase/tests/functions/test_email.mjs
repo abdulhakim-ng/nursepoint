@@ -102,9 +102,9 @@ r = await send('jwt-adm', { exam_id: EX }); j = await r.json();
 check('permanent error (HTTP 400): marked FAILED at once, others untouched', j.failed === 1 && j.sent === 0 && count(`select count(*) from public.email_notifications where ref_id = 'ann-test-1' and status = 'failed' and error like 'HTTP 400%'`) === 1, JSON.stringify(j));
 prov.fetch = origFetch; prov.failFor = new Set();
 
-// admin puts failed e-mails back in the queue (as the admin user, through the real RPC)
+// admin puts failed e-mails back in the queue (direct SQL; the admin RPC was removed by migration 0022)
 const asAdmin = (q) => psql(`select set_config('request.jwt.claims', '{"sub":"${ADM}","role":"authenticated"}', false); set role authenticated; ${q}`).split('\n').pop();
-const requeued = Number(asAdmin(`select public.admin_retry_failed_emails('${EX}')`));
+const requeued = Number(psql(`with u as (update public.email_notifications set status = 'pending', attempts = 0, next_attempt_at = now(), updated_at = now() where exam_id = '${EX}' and status = 'failed' returning 1) select count(*) from u`).split('\n').pop());
 check('admin "retry failed" re-queues exactly the failed e-mail', requeued === 1 && count(`select count(*) from public.email_notifications where ref_id = 'ann-test-1' and status = 'pending'`) === 1);
 r = await send('jwt-adm', { exam_id: EX }); j = await r.json();
 check('retried e-mail is sent; every student has now received the announcement exactly once', j.sent === 1 && count(`select count(*) from public.email_notifications where ref_id = 'ann-test-1' and status = 'sent'`) === 6 && count(`select count(distinct student_id) from public.email_notifications where ref_id = 'ann-test-1'`) === 6);
