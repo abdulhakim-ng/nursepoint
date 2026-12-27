@@ -533,6 +533,75 @@
     }
     return null;
   }
+  // ===== Event Center E1 (mirrors migration 0023) =====
+  var EC_RPC = ['admin_save_event', 'admin_set_event_host', 'admin_start_event', 'admin_end_event', 'admin_cancel_event', 'admin_set_event_history', 'admin_events', 'admin_event_overview', 'admin_event_hosts', 'admin_event_audit', 'my_events', 'my_event', 'event_history'];
+  function ecRpc(name, args, d, me, er) {
+    if (EC_RPC.indexOf(name) < 0) return null;
+    d.events = d.events || []; d.evaudit = d.evaudit || []; var adm = isAdmin(d), stu = activeStudent(d, me), nf = function () { return er('42501', 'not_authorized', 403); };
+    function audit(a, id, det) { d.evaudit.push({ id: d.evaudit.length + 1, admin_id: me, action: a, event_id: id, detail: det || {}, created_at: new Date().toISOString() }); }
+    function adminName(id) { var a = d.admins.filter(function (x) { return x.id === id; })[0]; return a ? a.full_name : null; }
+    function elig(e, uid) { var p = d.profiles.filter(function (x) { return x.id === uid; })[0]; return !!p && p.account_status === 'active' && (!e.department_id || e.department_id === p.department_id) && (!e.programme_id || e.programme_id === p.programme_id) && (!e.level_id || e.level_id === p.level_id); }
+    function nm(list, id) { var x = (list || []).filter(function (y) { return y.id === id; })[0]; return x ? x.name : null; }
+    function js(e, isAdm) {
+      var o = { id: e.id, title: e.title, description: e.description, starts_at: e.starts_at, expected_end_at: e.expected_end_at, banner_theme: e.banner_theme, status: e.status, started_at: e.started_at, ended_at: e.ended_at, host_name: adminName(e.host_id), department_id: e.department_id, programme_id: e.programme_id, level_id: e.level_id, department_name: nm(d.depts, e.department_id), programme_name: nm(d.programmes, e.programme_id), level_name: nm(d.levels, e.level_id), participant_cap: e.participant_cap, chat_enabled: e.chat_enabled };
+      if (isAdm) Object.assign(o, { host_id: e.host_id, created_by: e.created_by, created_by_name: adminName(e.created_by), chat_retention_days: e.chat_retention_days, cancelled_at: e.cancelled_at, cancel_reason: e.cancel_reason, history_published: e.history_published, history_note: e.history_note, updated_at: e.updated_at, eligible_count: d.profiles.filter(function (p) { return elig(e, p.id); }).length });
+      else if (e.status === 'cancelled') o.cancelled_at = e.cancelled_at; else if (e.status === 'ended') o.history_note = e.history_note;
+      return o;
+    }
+    function find(id) { return d.events.filter(function (x) { return x.id === id; })[0]; }
+    function done(v) { save(d); return { data: v === undefined ? null : v, error: null }; }
+    if (name.indexOf('admin_') === 0 && !adm) return nf();
+    if (name === 'admin_save_event') {
+      var p = args.p || {}, e = p.id ? find(p.id) : null; if (p.id && !e) return er('P0002', 'event_not_found', 404); if (e && (e.status === 'ended' || e.status === 'cancelled')) return er('55000', 'event_not_editable', 409);
+      var has = function (k) { return Object.prototype.hasOwnProperty.call(p, k); }, g = function (k, dflt) { return has(k) ? p[k] : (e ? e[k] : dflt); };
+      var v = { title: has('title') ? String(p.title || '').trim() : (e ? e.title : ''), description: has('description') ? (p.description || '') : (e ? e.description : ''), starts_at: g('starts_at', null), expected_end_at: g('expected_end_at', null) || null, banner_theme: g('banner_theme', 'navy'),
+        department_id: g('department_id', null) || null, programme_id: g('programme_id', null) || null, level_id: g('level_id', null) || null, host_id: has('host_id') ? p.host_id : (e ? e.host_id : me), chat_enabled: g('chat_enabled', false), participant_cap: g('participant_cap', 150), chat_retention_days: g('chat_retention_days', 90) };
+      if (!v.starts_at) return er('22023', 'ev_start_required', 400);
+      if (v.host_id && !d.admins.some(function (a) { return a.id === v.host_id && a.is_active; })) return er('22023', 'invalid_host', 400);
+      if (v.programme_id && !d.programmes.some(function (x) { return x.id === v.programme_id && x.department_id === v.department_id; })) return er('22023', 'invalid_restriction', 400);
+      if (v.level_id && !d.levels.some(function (x) { return x.id === v.level_id && x.programme_id === v.programme_id; })) return er('22023', 'invalid_restriction', 400);
+      if (e && e.status === 'live') ['title', 'starts_at', 'banner_theme', 'department_id', 'programme_id', 'level_id'].forEach(function (k) { v[k] = e[k]; });
+      if (v.title.length < 3 || v.title.length > 150) return er('23514', 'ev_title_len', 400);
+      if (v.expected_end_at && T(v.expected_end_at) <= T(v.starts_at)) return er('23514', 'ev_end_after', 400);
+      if (v.participant_cap < 1 || v.participant_cap > 200) return er('23514', 'ev_cap', 400);
+      if (['navy', 'gold', 'emerald', 'royal'].indexOf(v.banner_theme) < 0) return er('23514', 'ev_theme', 400);
+      if (!e) { e = Object.assign({ id: 'ev' + (d.events.length + 1) + '-' + Date.now(), status: 'scheduled', started_at: null, ended_at: null, cancelled_at: null, cancel_reason: null, history_published: false, history_note: null, created_by: me, created_at: new Date().toISOString() }, v); d.events.push(e); audit('event_created', e.id, { title: v.title }); }
+      else { Object.assign(e, v, { updated_at: new Date().toISOString() }); audit('event_updated', e.id, { status: e.status }); }
+      return done(e.id);
+    }
+    if (name === 'admin_set_event_host') {
+      var h = find(args.p_event); if (!h) return er('P0002', 'event_not_found', 404); if (h.status === 'ended' || h.status === 'cancelled') return er('55000', 'event_not_editable', 409);
+      if (!args.p_host || !d.admins.some(function (a) { return a.id === args.p_host && a.is_active; })) return er('22023', 'invalid_host', 400);
+      audit('event_host_set', h.id, { previous_host: h.host_id, host: args.p_host }); h.host_id = args.p_host; return done();
+    }
+    if (name === 'admin_start_event' || name === 'admin_end_event') {
+      var s = find(args.p_event); if (!s) return er('P0002', 'event_not_found', 404); var from = name === 'admin_start_event' ? 'scheduled' : 'live'; if (s.status !== from) return er('55000', 'event_bad_state', 409);
+      if (from === 'scheduled') { s.status = 'live'; s.started_at = new Date().toISOString(); audit('event_started', s.id); } else { s.status = 'ended'; s.ended_at = new Date().toISOString(); s.chat_enabled = false; audit('event_ended', s.id); } return done();
+    }
+    if (name === 'admin_cancel_event') {
+      var r = String(args.p_reason || '').trim(); if (r.length < 5 || r.length > 500) return er('22023', 'reason_required', 400);
+      var c = find(args.p_event); if (!c) return er('P0002', 'event_not_found', 404); if (c.status !== 'scheduled') return er('55000', 'event_bad_state', 409);
+      c.status = 'cancelled'; c.cancelled_at = new Date().toISOString(); c.cancel_reason = r; c.chat_enabled = false; audit('event_cancelled', c.id, { reason: r }); return done();
+    }
+    if (name === 'admin_set_event_history') {
+      var q = find(args.p_event); if (!q) return er('P0002', 'event_not_found', 404); if (q.status !== 'ended') return er('55000', 'event_not_ended', 409);
+      var note = String(args.p_note || '').trim() || null; if (note && note.length > 2000) return er('22023', 'ev_note_len', 400);
+      q.history_published = !!args.p_published; q.history_note = note; audit(q.history_published ? 'history_published' : 'history_hidden', q.id); return done();
+    }
+    if (name === 'admin_events') return { data: d.events.filter(function (x) { return !args.p_status || x.status === args.p_status; }).sort(function (a, b) { var o = { live: 0, scheduled: 1 }; var oa = o[a.status] != null ? o[a.status] : 2, ob = o[b.status] != null ? o[b.status] : 2; return oa - ob || (oa < 2 ? T(a.starts_at) - T(b.starts_at) : T(b.starts_at) - T(a.starts_at)); }).map(function (x) { return js(x, true); }), error: null };
+    if (name === 'admin_event_overview') { var cnt = function (s) { return d.events.filter(function (x) { return x.status === s; }).length; }; return { data: { scheduled: cnt('scheduled'), live: cnt('live'), ended: cnt('ended'), cancelled: cnt('cancelled'), active_students: d.profiles.filter(function (p) { return p.account_status === 'active'; }).length }, error: null }; }
+    if (name === 'admin_event_hosts') return { data: d.admins.filter(function (a) { return a.is_active; }).map(function (a) { return { id: a.id, full_name: a.full_name }; }), error: null };
+    if (name === 'admin_event_audit') return { data: d.evaudit.slice().reverse().filter(function (l) { return !args.p_event || l.event_id === args.p_event; }).slice(0, args.p_limit || 100).map(function (l) { var ev = find(l.event_id); return Object.assign({}, l, { admin_name: adminName(l.admin_id), event_title: ev ? ev.title : null }); }), error: null };
+    if (!stu) return nf();
+    var mine = function (e) { return elig(e, me); };
+    if (name === 'my_events') {
+      var by = function (s, f) { return d.events.filter(function (x) { return x.status === s && mine(x) && (!f || f(x)); }).map(function (x) { return js(x, false); }); };
+      return { data: { live: by('live'), upcoming: by('scheduled').sort(function (a, b) { return T(a.starts_at) - T(b.starts_at); }), cancelled: by('cancelled', function (x) { return Date.now() - T(x.cancelled_at) < 30 * 86400000; }), server_time: new Date().toISOString() }, error: null };
+    }
+    if (name === 'my_event') { var m1 = find(args.p_event); if (!m1 || !mine(m1) || (m1.status === 'ended' && !m1.history_published)) return er('P0002', 'event_not_found', 404); return { data: Object.assign(js(m1, false), { server_time: new Date().toISOString() }), error: null }; }
+    if (name === 'event_history') return { data: d.events.filter(function (x) { return x.status === 'ended' && x.history_published && mine(x); }).sort(function (a, b) { return T(b.ended_at) - T(a.ended_at); }).map(function (x) { return js(x, false); }), error: null };
+    return null;
+  }
   // ===== Stage 3: certificates, verification, Hall of Fame (mirrors migrations 0019 / 0020) =====
   var C3_RPC = ['admin_set_exam_certificate', 'admin_issue_certificates', 'admin_revoke_certificate', 'admin_reissue_certificate', 'admin_certificates', 'admin_get_certificate', 'admin_certificate_overview', 'admin_certificate_audit', 'admin_verification_records',
     'my_certificates', 'get_my_certificate', 'verify_certificate', 'hall_of_fame', 'admin_set_exam_hof', 'admin_hall_of_fame_preview', 'admin_set_hof_profile', 'admin_hof_overview'];
@@ -1018,6 +1087,7 @@
       ensure(d);
       var ap = activeStudent(d, me), prof = me && myProfile(d, me), nowIso = new Date().toISOString();
       function er(code, m, st) { return { data: null, error: err(code, m, st || 400) }; }
+      var ev1 = ecRpc(name, args || {}, d, me, er); if (ev1) return ev1;
       var c3 = c3Rpc(name, args || {}, d, me, er); if (c3) return c3;
       var p6 = placementRpc(name, args || {}, d, me, er); if (p6) return p6;
       var cb = cbtRpc(name, args || {}, d, me, er); if (cb) return cb;
