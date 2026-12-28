@@ -166,7 +166,7 @@ with sync_playwright() as p:
     chk('student of the cancelled event department sees it as recently cancelled, without the reason', 'Venue is not available' not in sp.inner_text('#student-ev') and 'Nurses Only' in sp.inner_text('#sv-canc'))
     shot(sp, 'student-events-mobile'); chk('no horizontal scrolling on a 360px phone (student events)', not overflow(sp))
     sp.locator('#sv-up .ec-event a').first.click(); sp.wait_for_selector('#ed-root .ec-card'); sp.wait_for_selector('.ec-countdown')
-    chk('details page shows banner, countdown, host and participation info', 'Excellence Awards 2026 - Final' in sp.inner_text('#ed-hero') and sp.locator('.ec-countdown b').count() == 4 and 'Open to all active students' in sp.inner_text('#ed-root') and 'No registration is needed' in sp.inner_text('#ed-root'))
+    chk('details page shows banner, countdown, host and participation info', 'Excellence Awards 2026 - Final' in sp.inner_text('#ed-hero') and sp.locator('.ec-countdown b').count() == 4 and 'Open to all active students' in sp.inner_text('#ed-root') and 'register or join from this page' in sp.inner_text('#ed-root'))
     shot(sp, 'student-details-scheduled-mobile'); chk('no horizontal scrolling (details, mobile)', not overflow(sp))
     # student of another department: restricted + open
     stu_open(sp, s2); sp.wait_for_selector('#sv-up .ec-event')
@@ -181,7 +181,7 @@ with sync_playwright() as p:
     stu_open(sp, s1); sp.wait_for_selector('#sv-live .ec-event')
     chk('student sees it under Live now', 'Final' in sp.inner_text('#sv-live'))
     sp.locator('#sv-live a').first.click(); sp.wait_for_selector('.ec-live')
-    chk('live layout: host, live notice and announcement area are shown', 'Event host' in sp.inner_text('.ec-live') and 'Admin Two' in sp.inner_text('.ec-live') and 'Announcements' in sp.inner_text('.ec-live') and 'live' in sp.inner_text('#ed-hero').lower())
+    chk('live layout: host, live notice and announcement area are shown', 'Event host' in sp.inner_text('.ec-live') and 'Admin Two' in sp.inner_text('.ec-live') and 'Taking part' in sp.inner_text('.ec-live') and 'live' in sp.inner_text('#ed-hero').lower())
     chk('live layout has no voice, audio, video or microphone element', sp.locator('audio, video, [aria-label*=microphone i], [class*=voice]').count() == 0 and not re.search(r'microphone|voice room|video call', sp.inner_text('body'), re.I))
     shot(sp, 'student-live-mobile'); chk('no horizontal scrolling (live, mobile)', not overflow(sp))
     adm_open(pg, aid); pg.locator('#ov-live .ec-event').locator('text=Edit').click(); pg.wait_for_selector('#sheet:not([hidden])')
