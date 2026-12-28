@@ -17,22 +17,23 @@
     function paint() { var p = ec.countdownParts(new Date(x.starts_at).getTime() - now()); wrap.textContent = ''; p.forEach(function (q) { var d = el('div'); d.appendChild(el('b', String(q[0]))); d.appendChild(el('i', q[1])); wrap.appendChild(d); }); }
     paint(); if (tick) clearInterval(tick); tick = setInterval(paint, 1000); return wrap;
   }
+  var room = null;
+  function mountRoom(node) { try { if (room && room.stop) room.stop(); } catch (e) {} if (NP.eventRoom && (ev.status === 'live' || ev.status === 'scheduled' || ev.status === 'ended')) room = new NP.eventRoom.mount(node, ev, sb, { reload: function () { load(true); } }) || null; }
   function render() {
     var root = $('#ed-root'); root.textContent = ''; var x = ev;
     var hero = $('#ed-hero'); hero.textContent = ''; hero.appendChild(ec.banner(x, true));
     if (x.status === 'scheduled') { var cd = el('div'); cd.style.marginTop = '14px'; cd.appendChild(countdown(x)); hero.querySelector('.ec-banner').appendChild(cd); }
     var live = x.status === 'live';
     if (live) {
-      var grid = el('div', null, 'ec-live'), left = section('You are in the live event');
-      left.appendChild(el('p', 'This event is live now. Chat, award announcements and your certificate will appear in this room as each part of the programme opens.'));
-      left.appendChild(el('div', 'Announcements from the host will appear here.', 'ec-note'));
+      var grid = el('div', null, 'ec-live'), left = el('div', null, 'ec-room-slot');
       var right = section('Event host'); right.appendChild(hostBlock(x)); right.appendChild(el('p', ec.audience(x), 'ec-modal-note')).style.marginTop = '12px';
       grid.appendChild(left); grid.appendChild(right); root.appendChild(grid);
     }
+    if (x.status !== 'live') { var slot = el('div', null, 'ec-room-slot'); root.appendChild(slot); mountRoom(slot); } else mountRoom(grid.firstChild);
     var d = section('About this event'); d.appendChild(el('p', x.description || 'More details will be shared by the host.'));
     d.appendChild(info([['calendar', ec.fmtDate(x.starts_at), ec.fmtTime(x.starts_at) + (x.expected_end_at ? ' to ' + ec.fmtTime(x.expected_end_at) : '')], ['host', 'Host: ' + (x.host_name || 'To be announced')]]));
     root.appendChild(d);
-    var p = section('Participation'); p.appendChild(info([['users', ec.audience(x), x.department_id ? 'You meet the requirements for this event.' : 'No registration is needed.'], ['check', x.status === 'cancelled' ? 'This event has been cancelled.' : x.status === 'ended' ? 'This event has ended.' : x.status === 'live' ? 'You can take part now.' : 'You will be able to take part when the host starts the event.']]));
+    var p = section('Participation'); p.appendChild(info([['users', ec.audience(x), x.department_id ? 'You meet the requirements for this event.' : 'You can register or join from this page.'], ['check', x.status === 'cancelled' ? 'This event has been cancelled.' : x.status === 'ended' ? 'This event has ended.' : x.status === 'live' ? 'You can take part now.' : 'You will be able to take part when the host starts the event.']]));
     if (x.status === 'ended' && x.history_note) { var n = el('div', x.history_note, 'ec-note'); n.style.marginTop = '10px'; p.appendChild(n); }
     root.appendChild(p);
   }

@@ -177,3 +177,47 @@
 
 /* comfortable touch targets for every Event Center button (Android first) */
 .ec-wrap .btn-sm{min-height:44px;padding:.5em 1em;font-size:.84rem;border-radius:999px}
+
+/* ---- Event Center stages E2-E7: rooms, rows, chat, rating ---- */
+.ec-room{display:grid;gap:14px;margin-top:14px}
+.ec-room-card{padding:16px}
+.ec-room-card h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-family:var(--serif);color:var(--ec-navy)}
+.ec-room-card h3 .ec-ic{width:20px;height:20px;color:var(--ec-gold-d)}
+.ec-room-note{margin:8px 0 0;font-size:.86rem;color:#51607a}
+.ec-room-note.err{color:#b42318;font-weight:600}.ec-room-note.warn{color:#8a5a00}.ec-room-note.ok{color:var(--ec-green,#0f7a3d);font-weight:600}
+.ec-room-online{display:inline-block;font-size:.78rem;font-weight:600;color:var(--ec-green,#0f7a3d);margin-bottom:6px}
+.ec-part-line{font-weight:600;color:var(--ec-navy);margin:0 0 4px}
+.ec-announce{border-left:4px solid var(--ec-gold);background:#fffaf0;border-radius:8px;padding:10px 12px;margin:8px 0}
+.ec-announce b{display:block;font-size:.74rem;color:var(--ec-gold-d);text-transform:uppercase;letter-spacing:.04em}
+.ec-announce p{margin:4px 0 0}
+.ec-new{animation:ecPop .9s ease-out}
+@keyframes ecPop{0%{transform:scale(.92);box-shadow:0 0 0 0 rgba(247,185,0,.7)}60%{transform:scale(1.02);box-shadow:0 0 0 14px rgba(247,185,0,0)}100%{transform:scale(1)}}
+.ec-award.mine{outline:2px solid var(--ec-gold)}
+.ec-award-name{font-weight:700;margin:4px 0 0;color:var(--ec-navy)}.ec-award-pos{margin:2px 0;color:var(--ec-gold-d);font-weight:600}.ec-award-lib{margin:6px 0 0;font-size:.84rem;color:var(--ec-green,#0f7a3d);font-weight:600}
+.ec-chat{max-height:340px;min-height:140px;overflow-y:auto;padding:8px;background:#f7f9fd;border-radius:12px;border:1px solid #e3e9f4;-webkit-overflow-scrolling:touch}
+.ec-chat-admin{max-height:420px}
+.ec-bubble{overflow-wrap:anywhere}
+.ec-bubble.announce{background:#fff4d6;border-left:4px solid var(--ec-gold);color:var(--ec-ink)}
+.ec-bubble.staff b{color:var(--ec-green,#0f7a3d)}
+.ec-bubble.deleted{opacity:.55;font-style:italic}
+.ec-bubble-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ec-chat-form{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.ec-chat-form input[type=text],.ec-chat-form input:not([type]){flex:1 1 180px;min-height:44px;padding:8px 12px;border:1px solid #cfd8e8;border-radius:10px;font:inherit}
+.ec-chat-count{display:block;text-align:right;font-size:.72rem;color:#7a879c;margin-top:2px}
+.ec-check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:.9rem}
+.ec-check input{width:20px;height:20px}
+.ec-rate{border:0;padding:0;margin:0 0 12px}.ec-rate legend{font-weight:600;color:var(--ec-navy);margin-bottom:6px;font-size:.92rem}
+.ec-rate-row{display:flex;gap:8px}.ec-rate-row label{position:relative}
+.ec-rate-row input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}
+.ec-rate-row span{display:flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;border:2px solid #cfd8e8;font-weight:700;color:var(--ec-navy);background:#fff}
+.ec-rate-row input:checked+span{background:var(--ec-navy);color:#fff;border-color:var(--ec-navy)}
+.ec-rate-row input:focus-visible+span{outline:3px solid var(--ec-gold);outline-offset:2px}
+.ec-list{display:grid;gap:8px;margin-top:8px}
+.ec-row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border:1px solid #e3e9f4;border-radius:12px;background:#fff}
+.ec-row.ok{border-left:4px solid var(--ec-green,#0f7a3d)}.ec-row.muted{opacity:.6}
+.ec-row-main{flex:1 1 220px;min-width:0}.ec-row-main strong{display:block;overflow-wrap:anywhere;color:var(--ec-navy)}.ec-row-main small{display:block;color:#5d6b82;overflow-wrap:anywhere}
+.ec-row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.ec-inline{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:8px 0}.ec-inline .ec-field{flex:1 1 200px;margin:0}
+.ec-er-sub{margin:0;color:#51607a;font-size:.92rem}
+.cert-preview img{max-width:100%;height:auto;border:1px solid #e3e9f4;border-radius:8px}
+@media(max-width:520px){.ec-rate-row span{width:42px;height:42px}.ec-row-actions .btn{flex:1 1 auto}}

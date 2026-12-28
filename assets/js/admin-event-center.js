@@ -48,6 +48,8 @@
       acts.push(btn('End event', 'btn btn-gold btn-sm', function () { end(x); }));
       acts.push(btn('Edit', 'btn btn-outline btn-sm', function () { openForm(x); }));
     }
+    if (x.status === 'live' || x.status === 'ended') { var rm = el('a', 'Open event room', 'btn btn-navy btn-sm'); rm.href = 'admin-event-room.html?id=' + encodeURIComponent(x.id); acts.unshift(rm); }
+    else if (x.status === 'scheduled') { var rm2 = el('a', 'Event room', 'btn btn-outline btn-sm'); rm2.href = 'admin-event-room.html?id=' + encodeURIComponent(x.id); acts.push(rm2); }
     c = ec.card(x, { admin: true, actions: acts }); return c;
   }
   function fill(box, list, emptyIcon, emptyTitle, emptyText) {

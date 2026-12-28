@@ -110,7 +110,7 @@ begin
   if exists (select 1 from public.event_messages x where x.event_id = p_event and x.author_id = v_uid and x.created_at > clock_timestamp() - interval '2 seconds') then raise exception 'rate_limited' using errcode = '54000'; end if;
   insert into public.event_messages (event_id, author_id, author_role, author_name, body, created_at) values (p_event, v_uid, 'student', private.event_person_name(v_uid), v_body, clock_timestamp()) returning * into m;
   perform private.event_broadcast(p_event, 'message', private.event_message_json(m, false));
-  return private.event_message_json(m, false);
+  return private.event_message_json(m, false) || jsonb_build_object('mine', true);
 end $$;
 
 -- history: after join / reconnect / polling. p_after = last message id the page already has (0 = the latest messages)
@@ -120,9 +120,9 @@ declare e public.events; v_uid uuid := (select auth.uid()); v_lim int := least(g
 begin
   e := private.event_chat_reader(p_event, true);
   if v_after = 0 then
-    select coalesce(jsonb_agg(private.event_message_json(x, false) order by x.id), '[]'::jsonb) into v_msgs from (select * from public.event_messages where event_id = p_event and deleted_at is null order by id desc limit v_lim) x;
+    select coalesce(jsonb_agg(private.event_message_json(x, false) || jsonb_build_object('mine', x.author_id = v_uid) order by x.id), '[]'::jsonb) into v_msgs from (select * from public.event_messages where event_id = p_event and deleted_at is null order by id desc limit v_lim) x;
   else
-    select coalesce(jsonb_agg(private.event_message_json(x, false) order by x.id), '[]'::jsonb) into v_msgs from (select * from public.event_messages where event_id = p_event and id > v_after and deleted_at is null order by id limit v_lim) x;
+    select coalesce(jsonb_agg(private.event_message_json(x, false) || jsonb_build_object('mine', x.author_id = v_uid) order by x.id), '[]'::jsonb) into v_msgs from (select * from public.event_messages where event_id = p_event and id > v_after and deleted_at is null order by id limit v_lim) x;
   end if;
   select * into mu from public.event_chat_mutes where event_id = p_event and student_id = v_uid;
   return jsonb_build_object('messages', v_msgs, 'chat_enabled', e.chat_enabled, 'muted', found and (mu.until_at is null or mu.until_at > now()),
