@@ -146,11 +146,11 @@
       async function leave() { stopRoom(); if (await act('event_check_out', { p_event: ev.id })) drawPart(part); }
 
       async function loadAnn() {
-        if (!annBox) return; var r = await sb.rpc('event_announcements', { p_event: ev.id }); if (r.error) return;
-        annBox.textContent = ''; (r.data || []).forEach(function (m, i) { var n = el('div', null, 'ec-announce'); n.appendChild(el('b', 'Announcement • ' + ec.fmtTime(m.created_at))); n.appendChild(el('p', m.body)); annBox.appendChild(n); });
+        var box = annBox; if (!box) return; var r = await sb.rpc('event_announcements', { p_event: ev.id }); if (r.error || box !== annBox) return;
+        box.textContent = ''; (r.data || []).forEach(function (m, i) { var n = el('div', null, 'ec-announce'); n.appendChild(el('b', 'Announcement • ' + ec.fmtTime(m.created_at))); n.appendChild(el('p', m.body)); box.appendChild(n); });
       }
       async function loadAwards() {
-        if (!awBox) return; var r = await sb.rpc('event_awards_view', { p_event: ev.id }); if (r.error) return;
+        var abox = awBox; if (!abox) return; var r = await sb.rpc('event_awards_view', { p_event: ev.id }); if (r.error || abox !== awBox) return;
         var list = (r.data && r.data.awards) || [], j = JSON.stringify(list.map(function (a) { return a.id; })); if (j === awJson) return;
         renderAwards(awBox, list, awJson ? seen : null); awJson = j; list.forEach(function (a) { seen[a.id] = 1; });
       }

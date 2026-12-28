@@ -138,8 +138,10 @@
 .ec-skel{height:210px;border-radius:var(--ec-r);background:linear-gradient(90deg,#e8edf6 25%,#f4f7fc 50%,#e8edf6 75%);background-size:200% 100%;animation:ec-shimmer 1.4s linear infinite}
 
 /* ---------- live room ---------- */
-.ec-live{display:grid;gap:16px}
-@media(min-width:900px){.ec-live{grid-template-columns:2fr 1fr}}
+.ec-live{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.ec-live>*,.ec-room-slot,.ec-room-card{min-width:0;max-width:100%}
+.ec-bubble,.ec-bubble *{overflow-wrap:anywhere}
+@media(min-width:900px){.ec-live{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}}
 .ec-host{display:flex;align-items:center;gap:12px}
 .ec-avatar{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--ec-gold),var(--ec-gold-l));color:var(--ec-navy-d);font:700 1.1rem var(--serif);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px #fff,0 0 0 4px var(--ec-gold)}
 .ec-host small{display:block;color:var(--ec-muted);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase}
@@ -202,7 +204,7 @@
 .ec-bubble.deleted{opacity:.55;font-style:italic}
 .ec-bubble-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .ec-chat-form{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
-.ec-chat-form input[type=text],.ec-chat-form input:not([type]){flex:1 1 180px;min-height:44px;padding:8px 12px;border:1px solid #cfd8e8;border-radius:10px;font:inherit}
+.ec-chat-form input[type=text],.ec-chat-form input:not([type]){flex:1 1 140px;min-width:0;max-width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid #cfd8e8;border-radius:10px;font:inherit}
 .ec-chat-count{display:block;text-align:right;font-size:.72rem;color:#7a879c;margin-top:2px}
 .ec-check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:.9rem}
 .ec-check input{width:20px;height:20px}

@@ -1072,6 +1072,21 @@
       },
       getPublicUrl: function (path) { return { data: { publicUrl: 'https://mock.supabase.co/storage/v1/object/public/' + bucket + '/' + path } }; }
     }; } },
+    realtime: { setAuth: async function () { if (window.__mockRt && window.__mockRt.authFails) throw new Error('auth'); } },
+    channel: function (name, cfg) {
+      var R = window.__mockRt = window.__mockRt || { channels: [], disabled: false, tracked: 0, log: [] };
+      var ch = { name: name, cfg: cfg, handlers: [], cb: null, _presence: 0,
+        on: function (type, filter, fn) { ch.handlers.push({ type: type, ev: filter && filter.event, fn: fn }); return ch; },
+        subscribe: function (cb) { ch.cb = cb; R.channels.push(ch); R.log.push('subscribe ' + name); setTimeout(function () { cb(R.disabled ? 'CHANNEL_ERROR' : 'SUBSCRIBED'); }, 20); return ch; },
+        track: function () { R.tracked++; return Promise.resolve('ok'); },
+        presenceState: function () { var o = {}; for (var i = 0; i < ch._presence; i++) o['k' + i] = [{}]; return o; } };
+      R.emit = function (ev, payload) { R.channels.forEach(function (c) { c.handlers.forEach(function (h) { if (h.type === 'broadcast' && h.ev === ev) h.fn({ payload: payload }); }); }); };
+      R.presence = function (n) { R.channels.forEach(function (c) { c._presence = n; c.handlers.forEach(function (h) { if (h.type === 'presence') h.fn({}); }); }); };
+      R.fail = function (st) { R.channels.forEach(function (c) { if (c.cb) c.cb(st || 'CHANNEL_ERROR'); }); };
+      R.recover = function () { R.channels.forEach(function (c) { if (c.cb) c.cb('SUBSCRIBED'); }); };
+      return ch;
+    },
+    removeChannel: function (ch) { var R = window.__mockRt; if (R) { R.channels = R.channels.filter(function (c) { return c !== ch; }); R.log.push('remove ' + ch.name); } },
     rpc: async function (name, args) {
       var d = db(), me = uid();
       if (name === 'is_admin') return me ? { data: isAdmin(d), error: null } : { data: null, error: err('42501', 'permission denied', 403) };
@@ -1087,6 +1102,7 @@
       ensure(d);
       var ap = activeStudent(d, me), prof = me && myProfile(d, me), nowIso = new Date().toISOString();
       function er(code, m, st) { return { data: null, error: err(code, m, st || 400) }; }
+      if (window.__pgRpc && /event/.test(name) && name !== 'admin_programme_catalog') { var pr = await window.__pgRpc(name, args || {}, me); return pr; }
       var ev1 = ecRpc(name, args || {}, d, me, er); if (ev1) return ev1;
       var c3 = c3Rpc(name, args || {}, d, me, er); if (c3) return c3;
       var p6 = placementRpc(name, args || {}, d, me, er); if (p6) return p6;
