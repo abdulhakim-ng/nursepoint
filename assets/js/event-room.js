@@ -26,7 +26,7 @@
     return c;
   }
   function renderAwards(box, list, seen) {
-    box.textContent = '';
+    box.textContent = ''; list = list.filter(function (a) { return a.kind !== 'certificate'; });   /* certificates are shown in full in the Certificates card */
     if (!list.length) { box.appendChild(el('p', 'No awards have been presented yet. They will appear here as the host announces them.', 'hint')); return; }
     var g = el('div', null, 'ec-grid'); list.forEach(function (a) { g.appendChild(awardCard(a, seen && !seen[a.id])); }); box.appendChild(g);
   }
@@ -111,7 +111,7 @@
   /* ---------- the room ---------- */
   NP.eventRoom = {
     mount: function (root, ev, sb, ctx) {
-      var uid = null, part = null, hb = null, awT = null, rt = null, chat = null, seen = {}, awBox = null, annBox = null, partCard = null, roomBox = null, stopped = false, awJson = '';
+      var uid = null, part = null, hb = null, awT = null, rt = null, chat = null, seen = {}, awBox = null, annBox = null, certs = null, partCard = null, roomBox = null, stopped = false, awJson = '';
       root.textContent = '';
       partCard = card('Taking part', 'users'); root.appendChild(partCard); roomBox = el('div', null, 'ec-room'); root.appendChild(roomBox);
 
@@ -165,15 +165,16 @@
         stopRoom(); roomBox.textContent = '';
         var ac = card('Announcements', 'flag'); annBox = el('div', null, 'ec-announces'); ac.appendChild(annBox); roomBox.appendChild(ac);
         var wc = card('Awards', 'trophy'); awBox = el('div'); wc.appendChild(awBox); roomBox.appendChild(wc);
+        var cc = card('Certificates', 'award'), cbox = el('div'); cc.appendChild(cbox); roomBox.appendChild(cc); certs = NP.eventRoomCertificates(sb, ev, cbox);
         chat = new Chat(sb, ev, roomBox, api);
         rt = NP.eventRealtime(sb, ev.id, {
           onStatus: function () { chat && chat.onStatus(); }, onEvent: function (n, p) { chat && chat.onEvent(n, p); }, onPresence: function (n) { chat && chat.setOnline(n); }, onSubscribed: function () { chat && chat.onStatus(); }
         });
         chat.setRealtime(rt);
-        awJson = ''; seen = {}; loadAnn(); loadAwards(); awT = setInterval(function () { if (!document.hidden) { loadAwards(); loadAnn(); } }, AW);
+        awJson = ''; seen = {}; loadAnn(); loadAwards(); certs.refresh(); awT = setInterval(function () { if (!document.hidden) { loadAwards(); loadAnn(); certs && certs.refresh(); } }, AW);
         hb = setInterval(beat, HB);
       }
-      function stopRoom() { clearInterval(hb); clearInterval(awT); if (chat) chat.stop(); if (rt) rt.close(); chat = null; rt = null; roomBox.textContent = ''; awBox = annBox = null; }
+      function stopRoom() { clearInterval(hb); clearInterval(awT); if (chat) chat.stop(); if (rt) rt.close(); chat = null; rt = null; roomBox.textContent = ''; awBox = annBox = null; certs = null; }
       function stop() { stopped = true; stopRoom(); }
       window.addEventListener('pagehide', function () { if (rt || hb) { try { sb.rpc('event_check_out', { p_event: ev.id }); } catch (e) {} } });
       this.stop = stop;
@@ -193,6 +194,7 @@
         c.appendChild(st); if (d.event.history_note) c.appendChild(el('p', d.event.history_note, 'ec-desc')); roomBox.appendChild(c);
         if (d.announcements.length) { var ac = card('Announcements', 'flag'); d.announcements.forEach(function (m) { var n = el('div', null, 'ec-announce'); n.appendChild(el('p', m.body)); ac.appendChild(n); }); roomBox.appendChild(ac); }
         var wc = card('Awards', 'trophy'); renderAwards(wc.appendChild(el('div')), d.awards, null); roomBox.appendChild(wc);
+        var cc = card('Certificates', 'award'), cbox = el('div'); cc.appendChild(cbox); roomBox.appendChild(cc); NP.eventRoomCertificates(sb, ev, cbox).refresh();
         if (d.transcript_available) {
           var tc = card('Chat transcript', 'chat'), tb = el('div'); tc.appendChild(el('p', 'The approved text record of the chat. Removed messages are not included.', 'hint'));
           tc.appendChild(btn('Show transcript', 'btn btn-outline btn-sm', async function (e) {

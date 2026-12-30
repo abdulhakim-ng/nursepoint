@@ -151,7 +151,7 @@
   document.addEventListener('DOMContentLoaded', async function () {
     var m = $('#guard-msg'); if (!$('#admin-ec')) return;
     try {
-      var g = await NP.adminGuard(m); if (!g) return; sb = g.sb; window.__adminId = g.user.id; m.hidden = true; $('#admin-ec').hidden = false;
+      var g = await NP.adminGuard(m); if (!g) return; sb = g.sb; window.__adminId = g.user.id; m.hidden = true; $('#admin-ec').hidden = false; if (NP.initEventSignature) NP.initEventSignature(sb);
       $('#ec-welcome').textContent = 'Welcome, ' + ((g.admin && g.admin.full_name) || 'Administrator');
       ['overview', 'manage', 'history', 'activity'].forEach(function (k) { $('#tab-' + k).addEventListener('click', function () { showTab(k); }); });
       $('#mg-filter').addEventListener('change', render); $('#ev-form').addEventListener('submit', submit);

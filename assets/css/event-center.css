@@ -223,3 +223,13 @@
 .ec-er-sub{margin:0;color:#51607a;font-size:.92rem}
 .cert-preview img{max-width:100%;height:auto;border:1px solid #e3e9f4;border-radius:8px}
 @media(max-width:520px){.ec-rate-row span{width:42px;height:42px}.ec-row-actions .btn{flex:1 1 auto}}
+
+/* Event Room: full certificates (certificate enhancement) */
+.ec-certs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:18px}
+.ec-cert-fig{margin:0;min-width:0;background:#fff;border:1.5px solid #e3e8f0;border-radius:var(--ec-r);padding:10px;box-shadow:var(--ec-sh)}
+.ec-cert-fig.mine{border-color:#c9a227}
+.ec-cert-fig img{display:block;width:100%;height:auto;border-radius:6px;-webkit-user-drag:none}
+.ec-cert-fig figcaption{display:grid;gap:2px;margin:10px 2px 4px;font-size:.9rem;color:#1a2433;overflow-wrap:anywhere}
+.ec-cert-fig .row-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+
+.ec-sig-preview{background:repeating-conic-gradient(#f3f5f9 0 25%,#fff 0 50%) 0 0/16px 16px;border:1px solid #e3e8f0;border-radius:8px;padding:10px;max-width:360px}.ec-sig-preview img{display:block;width:100%;height:auto}

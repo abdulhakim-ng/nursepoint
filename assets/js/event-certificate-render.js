@@ -8,7 +8,15 @@
   NP.eventCertFileName = function (c) { return 'NURSEPOINT-Event-Certificate-' + String(c.certificate_no || 'document').replace(/[^A-Za-z0-9-]/g, '') + '.pdf'; };
   function fmt(s) { try { return new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return String(s || ''); } }
   function fit(ctx, text, maxW, size, weight, family, min) { var s = size; do { ctx.font = weight + ' ' + s + 'px ' + family; if (ctx.measureText(text).width <= maxW) break; s -= 2; } while (s > (min || 28)); return s; }
-  NP.eventCertCanvas = async function (c) {
+  /* The official signature (transparent PNG) comes from the database (event_certificate_signature) and is printed only on certificates approved on or after its effective date. */
+  NP.eventSigApplies = function (c, sig) { return !!(sig && sig.configured && sig.png && c && c.approved_at && new Date(c.approved_at) >= new Date(sig.effective_from)); };
+  function loadSig(sig) { return new Promise(function (res) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { res(null); }; i.src = 'data:image/png;base64,' + sig.png; }); }
+  var sigCache = {};
+  NP.getEventSignature = function (sb) { if (!sigCache.p) sigCache.p = sb.rpc('event_certificate_signature').then(function (r) { return r.error ? { configured: false } : (r.data || { configured: false }); }, function () { return { configured: false }; }); return sigCache.p; };
+  NP.resetEventSignature = function () { sigCache = {}; };
+  /* half-size JPEG for display in the Event Room (the official full-size file only comes from the owner-only function) */
+  NP.eventCertPreview = function (cv) { var o = document.createElement('canvas'); o.width = 1170; o.height = Math.round(cv.height * 1170 / cv.width); o.getContext('2d').drawImage(cv, 0, 0, o.width, o.height); return o.toDataURL('image/jpeg', 0.82); };
+  NP.eventCertCanvas = async function (c, sig) {
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var ctx = cv.getContext('2d'); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#fffdf7'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = NAVY; ctx.lineWidth = 18; ctx.strokeRect(60, 60, W - 120, H - 120);
@@ -25,11 +33,18 @@
     fit(ctx, c.event_title, W - 520, 56, '700', SERIF, 32); ctx.fillStyle = NAVY; ctx.fillText(c.event_title, W / 2, 1115);
     ctx.fillStyle = INK; ctx.font = '30px ' + SERIF; ctx.fillText(fmt(c.event_date), W / 2, 1180);
     var by = 1390; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(240, by); ctx.lineTo(780, by); ctx.stroke();
-    ctx.fillStyle = INK; ctx.font = '700 30px ' + SERIF; ctx.fillText('Authorized Signatory', 510, by + 44); ctx.font = '26px ' + SERIF; ctx.fillText('Administrator, NURSEPOINT ACADEMY', 510, by + 82);
+    if (NP.eventSigApplies(c, sig)) {
+      var si = await loadSig(sig);
+      if (si) { var sw = 500, sh = Math.round(sw * si.naturalHeight / si.naturalWidth); if (sh > 175) { sh = 175; sw = Math.round(sh * si.naturalWidth / si.naturalHeight); } ctx.drawImage(si, 510 - sw / 2, by - 14 - sh, sw, sh); }
+      ctx.fillStyle = '#5b6678'; ctx.font = '600 20px ' + SANS; ctx.fillText('AUTHORIZED SIGNATURE', 510, by + 34);
+      ctx.fillStyle = INK; ctx.font = '700 32px ' + SERIF; ctx.fillText(sig.signer_name, 510, by + 72); ctx.font = '26px ' + SERIF; ctx.fillText(sig.signer_title, 510, by + 106);
+    } else {
+      ctx.fillStyle = INK; ctx.font = '700 30px ' + SERIF; ctx.fillText('Authorized Signatory', 510, by + 44); ctx.font = '26px ' + SERIF; ctx.fillText('Administrator, NURSEPOINT ACADEMY', 510, by + 82);
+    }
     ctx.fillStyle = NAVY; ctx.font = '700 32px ' + SANS; ctx.fillText('Certificate No. ' + c.certificate_no, W / 2, by + 30);
     ctx.fillStyle = INK; ctx.font = '22px ' + SANS; ctx.fillText('Scan the QR code to verify this certificate online.', W / 2, by + 72);
     if (c.verification_token) { NP.drawQR(ctx, NP.eventVerifyUrl(c.verification_token), W - 250 - 300, by - 235, 330); ctx.fillStyle = INK; ctx.font = '600 22px ' + SANS; ctx.fillText('SCAN TO VERIFY', W - 250 - 135, by + 130); }
-    ctx.fillStyle = '#5b6678'; ctx.font = '20px ' + SANS; ctx.fillText('Issued by NURSEPOINT ACADEMY for the event named above. Authenticity is confirmed only by the online verification page.', W / 2, H - 140);
+    ctx.fillStyle = '#5b6678'; ctx.font = '20px ' + SANS; ctx.fillText('Issued by NURSEPOINT ACADEMY for the event named above. Authenticity is confirmed only by the online verification page.', W / 2, H - 128);
     return cv;
   };
 })();

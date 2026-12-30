@@ -27,6 +27,13 @@
 <div class="ec-stat live"><strong id="st-live">–</strong><span>Live now</span></div><div class="ec-stat"><strong id="st-sched">–</strong><span>Scheduled</span></div>
 <div class="ec-stat"><strong id="st-ended">–</strong><span>Ended</span></div><div class="ec-stat"><strong id="st-canc">–</strong><span>Cancelled</span></div>
 <div class="ec-stat"><strong id="st-stud">–</strong><span>Active students</span></div></div>
+<details class="ec-card ec-adv" id="sig-card" style="margin-top:18px"><summary>Official certificate signature (administrators only)</summary>
+<div class="ec-form" style="margin-top:10px"><p class="hint">This transparent PNG is printed under "Authorized Signature" on event certificates approved from the date it is first saved. Students and visitors cannot see or change this setting.</p>
+<div id="sig-preview" class="ec-sig-preview" hidden></div>
+<div class="ec-field"><label for="sig-file">Signature image (transparent PNG, up to 190 KB)</label><input id="sig-file" type="file" accept="image/png"></div>
+<div class="two"><div class="ec-field"><label for="sig-name">Name printed under the signature</label><input id="sig-name" type="text" maxlength="80" value="Abdulhakim Mansur"></div>
+<div class="ec-field"><label for="sig-title">Title</label><input id="sig-title" type="text" maxlength="120" value="Administrator, NURSEPOINT ACADEMY"></div></div>
+<button class="btn btn-gold btn-sm" type="button" id="sig-save">Save signature</button><div class="ec-form-status" id="sig-msg" role="status" aria-live="polite"></div></div></details>
 <div class="ec-tabs" role="tablist" aria-label="Event Center sections" style="margin-top:18px">
 <button class="ec-tab" role="tab" id="tab-overview" aria-selected="true" type="button">Overview</button>
 <button class="ec-tab" role="tab" id="tab-manage" aria-selected="false" type="button">Manage events</button>
@@ -82,5 +89,5 @@
 <script src="assets/js/auth.js"></script>
 <script src="assets/js/books-data.js"></script>
 <script src="assets/js/main.js"></script>
-<script src="assets/js/courses-common.js"></script><script src="assets/js/exams-common.js"></script><script src="assets/js/event-common.js"></script><script src="assets/js/admin-event-center.js"></script>
+<script src="assets/js/courses-common.js"></script><script src="assets/js/exams-common.js"></script><script src="assets/js/event-common.js"></script><script src="assets/js/admin-event-signature.js"></script><script src="assets/js/admin-event-center.js"></script>
 </body></html>
