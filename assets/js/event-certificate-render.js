@@ -36,8 +36,8 @@
     if (NP.eventSigApplies(c, sig)) {
       var si = await loadSig(sig);
       if (si) { var sw = 500, sh = Math.round(sw * si.naturalHeight / si.naturalWidth); if (sh > 175) { sh = 175; sw = Math.round(sh * si.naturalWidth / si.naturalHeight); } ctx.drawImage(si, 510 - sw / 2, by - 14 - sh, sw, sh); }
-      ctx.fillStyle = '#5b6678'; ctx.font = '600 20px ' + SANS; ctx.fillText('AUTHORIZED SIGNATURE', 510, by + 34);
-      ctx.fillStyle = INK; ctx.font = '700 32px ' + SERIF; ctx.fillText(sig.signer_name, 510, by + 72); ctx.font = '26px ' + SERIF; ctx.fillText(sig.signer_title, 510, by + 106);
+      ctx.fillStyle = '#5b6678'; ctx.font = '600 20px ' + SANS; ctx.fillText('AUTHORIZED SIGNATURE', 510, by + 30);
+      ctx.fillStyle = INK; ctx.font = '700 32px ' + SERIF; ctx.fillText(sig.signer_name, 510, by + 64); ctx.font = '26px ' + SERIF; ctx.fillText(sig.signer_title, 510, by + 96);
     } else {
       ctx.fillStyle = INK; ctx.font = '700 30px ' + SERIF; ctx.fillText('Authorized Signatory', 510, by + 44); ctx.font = '26px ' + SERIF; ctx.fillText('Administrator, NURSEPOINT ACADEMY', 510, by + 82);
     }

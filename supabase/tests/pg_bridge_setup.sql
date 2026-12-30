@@ -7,4 +7,5 @@
 \i ../migrations/0027_event_center_e5_certificates.sql
 \i ../migrations/0028_event_center_e6_chat.sql
 \i ../migrations/0029_event_center_e7_feedback_history.sql
+\i ../migrations/0030_event_certificate_signature_room.sql
 select t.act_super();

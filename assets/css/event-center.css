@@ -233,3 +233,4 @@
 .ec-cert-fig .row-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 
 .ec-sig-preview{background:repeating-conic-gradient(#f3f5f9 0 25%,#fff 0 50%) 0 0/16px 16px;border:1px solid #e3e8f0;border-radius:8px;padding:10px;max-width:360px}.ec-sig-preview img{display:block;width:100%;height:auto}
+.ec-sig>summary{cursor:pointer;font-weight:700;color:#0a2a5e;padding:4px 0;min-height:44px;display:flex;align-items:center}
