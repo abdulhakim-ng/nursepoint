@@ -2,9 +2,14 @@
 (function () {
   'use strict';
   var NP = window.NP, $ = NP.$, el = NP.el, ec = NP.ec, sb = null, current = null, canvas = null;
+  /* The official PDF / print data comes ONLY from event_certificate_official, which the database answers for the certificate's owner alone. */
+  async function official() {
+    var r = await sb.rpc('event_certificate_official', { p_cert: current.id }); if (r.error || !r.data) { msg('This certificate could not be prepared for download. Please refresh and try again.', false); return null; }
+    return NP.eventCertCanvas(r.data, await NP.getEventSignature(sb));
+  }
   function msg(t, ok) { var s = $('#me-msg'); s.textContent = t; s.className = 'form-status show ' + (ok ? 'ok' : 'err'); s.hidden = !t; }
   async function view(c) {
-    msg('Preparing your certificate…', true); current = c; canvas = await NP.eventCertCanvas(c); msg('', true);
+    msg('Preparing your certificate…', true); current = c; canvas = await NP.eventCertCanvas(c, await NP.getEventSignature(sb)); msg('', true);
     var box = $('#me-preview'); box.textContent = ''; var img = new Image(); img.alt = 'Event certificate for ' + c.student_name; img.src = canvas.toDataURL('image/jpeg', 0.85); box.appendChild(img);
     $('#me-view').hidden = false; $('#me-view').scrollIntoView({ behavior: 'smooth' });
   }
@@ -24,8 +29,8 @@
       if (a.error || c.error) { msg('Your awards and certificates could not be loaded. Please refresh.', false); return; }
       (c.data || []).forEach(function (x) { $('#me-certs').appendChild(certCard(x)); }); (a.data || []).filter(function (x) { return x.kind !== 'certificate'; }).forEach(function (x) { $('#me-awards').appendChild(awardCard(x)); });
       $('#me-certs-empty').hidden = (c.data || []).length > 0; $('#me-awards-empty').hidden = (a.data || []).filter(function (x) { return x.kind !== 'certificate'; }).length > 0;
-      $('#me-pdf').addEventListener('click', async function () { if (!canvas) return; var b = await NP.certPdf(canvas, 'Event certificate ' + current.certificate_no); NP.downloadBlob(b, NP.eventCertFileName(current)); });
-      $('#me-print').addEventListener('click', function () { if (canvas) NP.printCert(canvas); });
+      $('#me-pdf').addEventListener('click', async function () { if (!current) return; var cv = await official(); if (!cv) return; var b = await NP.certPdf(cv, 'Event certificate ' + current.certificate_no); NP.downloadBlob(b, NP.eventCertFileName(current)); });
+      $('#me-print').addEventListener('click', async function () { if (!current) return; var cv = await official(); if (cv) NP.printCert(cv); });
     } catch (e) { m.hidden = false; m.textContent = 'Something went wrong while loading the page. Please refresh.'; }
   });
 })();

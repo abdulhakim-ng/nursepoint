@@ -18,10 +18,10 @@
   document.addEventListener('DOMContentLoaded', async function () {
     var m = $('#guard-msg'); if (!$('#student-ev')) return;
     try {
-      var g = await NP.studentGuard(m, 'events.html'); if (!g) return; sb = g.sb; m.hidden = true; $('#student-ev').hidden = false;
+      var g = await NP.studentGuard(m, 'events.html'); if (!g) return; sb = g.sb; NP.studentSb = sb; m.hidden = true; $('#student-ev').hidden = false;
       $('#sv-up').appendChild(ec.skeleton(2)); await load(true);
       var h = await sb.rpc('event_history'); $('#ss-past').textContent = h.error ? '–' : (h.data || []).length;
-      timer = setInterval(function () { if (!document.hidden) load(false); }, 30000);   /* simple refresh (no Realtime in this stage) */
+      timer = setInterval(function () { if (!document.hidden) load(false); }, 30000); window.dispatchEvent(new Event('ws:ready'));   /* simple refresh (no Realtime in this stage) */
     } catch (e) { m.hidden = false; m.textContent = 'Something went wrong while loading events. Please refresh the page.'; }
   });
 })();
