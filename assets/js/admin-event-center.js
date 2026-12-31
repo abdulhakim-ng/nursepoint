@@ -98,10 +98,13 @@
   }
 
   /* ---------- tabs ---------- */
+  var KEYS = ['overview', 'manage', 'prepare', 'live', 'awards', 'certs', 'audience', 'comms', 'reports', 'history', 'activity'];
   function showTab(n) {
-    tab = n; ['overview', 'manage', 'history', 'activity'].forEach(function (k) { var b = $('#tab-' + k), p = $('#panel-' + k); b.setAttribute('aria-selected', String(k === n)); p.hidden = k !== n; });
+    tab = n; KEYS.forEach(function (k) { var b = $('#tab-' + k), p = $('#panel-' + k); if (b) b.setAttribute('aria-selected', String(k === n)); if (p) p.hidden = k !== n; });
     if (n === 'activity') loadAudit();
+    window.dispatchEvent(new CustomEvent('ws:tab', { detail: n }));
   }
+  window.NP.adminShowTab = showTab;
 
   /* ---------- form ---------- */
   function F() { return { title: $('#ev-title'), desc: $('#ev-desc'), start: $('#ev-start'), end: $('#ev-end'), cap: $('#ev-cap'), ret: $('#ev-ret'), root: $('#ev-form') }; }
@@ -151,9 +154,9 @@
   document.addEventListener('DOMContentLoaded', async function () {
     var m = $('#guard-msg'); if (!$('#admin-ec')) return;
     try {
-      var g = await NP.adminGuard(m); if (!g) return; sb = g.sb; window.__adminId = g.user.id; m.hidden = true; $('#admin-ec').hidden = false; if (NP.initEventSignature) NP.initEventSignature(sb);
+      var g = await NP.adminGuard(m); if (!g) return; sb = g.sb; NP.adminSb = sb; window.__adminId = g.user.id; m.hidden = true; $('#admin-ec').hidden = false; if (NP.initEventSignature) NP.initEventSignature(sb);
       $('#ec-welcome').textContent = 'Welcome, ' + ((g.admin && g.admin.full_name) || 'Administrator');
-      ['overview', 'manage', 'history', 'activity'].forEach(function (k) { $('#tab-' + k).addEventListener('click', function () { showTab(k); }); });
+      KEYS.forEach(function (k) { $('#tab-' + k).addEventListener('click', function () { showTab(k); }); });
       $('#mg-filter').addEventListener('change', render); $('#ev-form').addEventListener('submit', submit);
       $('#ev-dep').addEventListener('change', function () { cascade(null); }); $('#ev-prog').addEventListener('change', function () { cascade(null); });
       $('#btn-new').addEventListener('click', function () { showTab('manage'); openForm(null); }); $('#btn-new2').addEventListener('click', function () { openForm(null); });
@@ -161,7 +164,7 @@
       var d = await sb.from('departments').select('id,name').order('name'); depts = d.data || [];
       var c = await sb.rpc('admin_programme_catalog'); cat = c.error ? [] : (c.data || []);
       ['#ov-live', '#ov-up'].forEach(function (s) { $(s).appendChild(ec.skeleton(1)); });
-      await loadAll();
+      await loadAll(); window.dispatchEvent(new Event('ws:ready'));
     } catch (e) { m.hidden = false; m.textContent = 'Something went wrong while loading the Event Center. Please refresh the page.'; }
   });
 })();

@@ -12,7 +12,7 @@
         if (sb.realtime && typeof sb.realtime.setAuth === 'function') await sb.realtime.setAuth();
         if (closed) return;
         ch = sb.channel('event:' + id, { config: { private: true, broadcast: { self: false }, presence: { key: key } } });
-        ['message', 'announcement', 'message_deleted', 'chat_state'].forEach(function (n) {
+        ['message', 'announcement', 'message_deleted', 'chat_state', 'stage', 'speaker', 'reaction'].forEach(function (n) {
           ch.on('broadcast', { event: n }, function (m) { if (h.onEvent) h.onEvent(n, (m && m.payload) || {}); });
         });
         ch.on('presence', { event: 'sync' }, function () { try { if (h.onPresence) h.onPresence(Object.keys(ch.presenceState()).length); } catch (e) {} });

@@ -93,7 +93,7 @@ def main():
         before = pgb.q("select md5(string_agg(id::text||certificate_no||verification_token||student_name||status, ',' order by id)) from public.event_certificates")
 
         # ---- signature management through the real admin page
-        cM, pm = new_ctx(br, ADM, w=1100); pm.goto(BASE + 'admin-event-center.html'); pm.wait_for_selector('#sig-card', timeout=8000); pm.wait_for_function("!document.getElementById('admin-ec').hidden", timeout=8000); pm.wait_for_timeout(1500)
+        cM, pm = new_ctx(br, ADM, w=1100); pm.goto(BASE + 'admin-event-center.html'); pm.wait_for_function("!document.getElementById('admin-ec').hidden", timeout=8000); pm.wait_for_timeout(1500); pm.click('#tab-activity'); pm.wait_for_selector('#sig-card', timeout=8000)
         pm.evaluate("document.getElementById('sig-card').open = true")
         pm.set_input_files('#sig-file', PNG); chk('S1 admin sees a preview of the chosen PNG', pm.locator('#sig-preview img').count() == 1)
         pm.click('#sig-save'); pm.wait_for_timeout(800)
