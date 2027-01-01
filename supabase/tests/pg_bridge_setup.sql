@@ -9,4 +9,5 @@
 \i ../migrations/0029_event_center_e7_feedback_history.sql
 \i ../migrations/0030_event_certificate_signature_room.sql
 \i ../migrations/0031_event_center_stage_speaking.sql
+\i ../migrations/0032_academic_discussion_stage1.sql
 select t.act_super();

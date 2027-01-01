@@ -1102,7 +1102,7 @@
       ensure(d);
       var ap = activeStudent(d, me), prof = me && myProfile(d, me), nowIso = new Date().toISOString();
       function er(code, m, st) { return { data: null, error: err(code, m, st || 400) }; }
-      if (window.__pgRpc && /event|^admin_stage_|^admin_speaking_|^speaking_|^my_speaking_/.test(name) && name !== 'admin_programme_catalog') { var pr = await window.__pgRpc(name, args || {}, me); return pr; }
+      if (window.__pgRpc && /event|^admin_stage_|^admin_speaking_|^speaking_|^my_speaking_|^discussion_|^admin_discussion_/.test(name) && name !== 'admin_programme_catalog') { var pr = await window.__pgRpc(name, args || {}, me); return pr; }
       var ev1 = ecRpc(name, args || {}, d, me, er); if (ev1) return ev1;
       var c3 = c3Rpc(name, args || {}, d, me, er); if (c3) return c3;
       var p6 = placementRpc(name, args || {}, d, me, er); if (p6) return p6;
