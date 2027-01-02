@@ -92,13 +92,13 @@ def main():
         cid = {c['slug']: c['id'] for c in cats}
         # --- admin: exact notice, nothing else
         ca, pa = open_page(br, ADM); pa.wait_for_selector('#dc-admin:not([hidden])', timeout=8000)
-        chk('AD1 admin sees exactly the restriction notice', txt(pa, '#dc-admin').strip() == 'Administrators cannot participate in student discussions. Discussion management and moderation tools will be available in Stage 3.', txt(pa, '#dc-admin'))
-        chk('AD2 admin page has no posting UI, no links inside the notice, app hidden', pa.locator('#dc-app:visible').count() == 0 and pa.locator('#dc-admin a').count() == 0 and not pa.is_visible('#dc-create'))
+        chk('AD1 admin sees exactly the restriction notice', txt(pa, '#dc-admin').replace('Open Discussion Management','').strip() == 'Administrators cannot participate in student discussions. Use the Discussion Management area to review and moderate discussions.', txt(pa, '#dc-admin'))
+        chk('AD2 admin page has no posting UI, no links inside the notice, app hidden', pa.locator('#dc-app:visible').count() == 0 and pa.locator('#dc-admin a').count() == 1 and not pa.is_visible('#dc-create'))
         chk('AD3 admin cannot use the database functions either', pgb.rpc('discussion_create', {'p_category': cid['pharmacology'], 'p_title': 'Admin attempt', 'p_body': 'Admin attempt body'}, ADM)['error'] is not None)
         # --- student feed (empty), create
         cA, sa = open_page(br, A); sa.wait_for_selector('#dc-app:not([hidden])', timeout=8000); wait_txt(sa, 'No discussions yet', '#dc-status')
         tabs = [t.strip() for t in sa.locator('.dc-tabs button').all_inner_texts()]
-        chk('T1 tabs are exactly Discussion Feed, My Discussions, My Replies, Categories (no Saved/Popular)', tabs == ['Discussion Feed', 'My Discussions', 'My Replies', 'Categories'], tabs)
+        chk('T1 tabs are Feed, Popular, Saved, My Discussions, My Replies, Categories', tabs == ['Discussion Feed', 'Popular', 'Saved', 'My Discussions', 'My Replies', 'Categories'], tabs)
         side = [t.strip() for t in sa.locator('#dc-side nav > *').all_inner_texts()]
         chk('T2 sidebar has Academic Discussion active and no My Messages', 'Academic Discussion' in side and not any('Message' in s for s in side) and sa.locator('#dc-side a[aria-current=page]').inner_text().strip() == 'Academic Discussion', side)
         chk('T3 hero text and green create button present', 'LEARNING COMMUNITY' in txt(sa, '.dc-hero') and 'Ask. Discuss. Share Knowledge.' in txt(sa, '.dc-hero') and 'Stronger Together in Knowledge' in txt(sa, '.dc-hero') and 'CREATE NEW DISCUSSION' in txt(sa, '#dc-create'))
@@ -117,19 +117,19 @@ def main():
         sa.click('.dc-actions button:has-text("Edit")'); sa.wait_for_selector('#dc-modal:not([hidden])'); sa.fill('#dc-f-title', 'What is cardiac output exactly?'); sa.click('#dc-f-save'); wait_txt(sa, 'exactly', '.dc-dtitle'); chk('C5 edit saved and marked edited', 'edited' in txt(sa, '.dc-detail'))
         # --- other student replies
         cB, sb = open_page(br, B, f'discussion.html?d={did}'); sb.wait_for_selector('.dc-detail', timeout=8000)
-        chk('D1 other student sees "First L." name, no Edit/Delete', 'Student B' not in txt(sb, '.dc-detail') and 'Student A.' in txt(sb, '.dc-detail') and sb.locator('.dc-detail .dc-actions').count() == 0, txt(sb, '.dc-detail')[:200])
+        chk('D1 other student sees "First L." name, no Edit/Delete', 'Student B' not in txt(sb, '.dc-detail') and 'Student A.' in txt(sb, '.dc-detail') and sb.locator('.dc-detail .dc-actions button:has-text("Edit"), .dc-detail .dc-actions button:has-text("Delete")').count() == 0, txt(sb, '.dc-detail')[:200])
         sb.fill('#dc-r-body', 'x'); sb.click('.dc-rform button[type=submit]'); chk('R1 short reply refused client-side', 'between 2 and 2000' in txt(sb, '.dc-rform'))
         sb.fill('#dc-r-body', 'Cardiac output = heart rate x stroke volume. ' + XSS); sb.click('.dc-rform button[type=submit]'); wait_txt(sb, '1 reply', '#dc-rcount')
         chk('R2 reply appears, count 1, XSS inert', 'heart rate' in txt(sb, '#dc-replies') and sb.evaluate('window.__xss') is None and sb.locator('#dc-replies img').count() == 0)
         chk('R3 author of the reply can delete it within 15 minutes', sb.locator('#dc-replies button:has-text("Delete my reply")').count() == 1)
         sb.reload(); sb.wait_for_selector('#dc-replies .dc-reply', timeout=8000); chk('R4 refresh keeps the reply', '1 reply' in txt(sb, '#dc-rcount'))
         sa.reload(); sa.wait_for_selector('#dc-replies .dc-reply', timeout=8000)
-        chk('R5 discussion author now cannot edit or delete (has replies)', sa.locator('.dc-detail .dc-actions').count() == 0)
+        chk('R5 discussion author now cannot edit or delete (has replies)', sa.locator('.dc-detail .dc-actions button:has-text("Edit"), .dc-detail .dc-actions button:has-text("Delete")').count() == 0)
         # --- feed, search, category, my discussions / replies
         for t, c, b in (('Beta blockers and asthma', 'pharmacology', 'Why are beta blockers avoided in asthma?'), ('Research proposal help', 'research-projects', 'How do I write a strong research proposal?')):
             r = stu(A, 'discussion_create', p_category=cid[c], p_title=t, p_body=b); assert not r['error'], r
         sa.goto(BASE + 'discussion.html'); sa.wait_for_selector('.dc-item', timeout=8000)
-        chk('F1 feed lists the 3 discussions as cards with title, badge, reply count', sa.locator('.dc-item').count() == 3 and sa.locator('.dc-item .dc-badge').count() >= 3 and 'replies' in txt(sa, '.dc-item'))
+        chk('F1 feed lists the 3 discussions as cards with title, badge, reply count', sa.locator('.dc-item').count() == 3 and sa.locator('.dc-item .dc-badge').count() >= 3 and 'repl' in txt(sa, '.dc-item'))
         chk('F2 feed shows no e-mail, phone or ids', not re.search(r'@|0801111|[0-9a-f]{8}-[0-9a-f]{4}-', sa.inner_text('#dc-items')))
         sa.fill('#dc-q', 'beta'); sa.press('#dc-q', 'Enter'); sa.wait_for_function("document.querySelectorAll('.dc-item').length===1", timeout=6000); chk('F3 search narrows the feed', 'Beta blockers' in txt(sa, '#dc-items'))
         sa.fill('#dc-q', '%'); sa.press('#dc-q', 'Enter'); sa.wait_for_function("document.querySelectorAll('.dc-item').length===0", timeout=6000); chk('F4 a lone % matches nothing (escaped)', 'No discussions match' in txt(sa, '#dc-status'))
@@ -137,7 +137,7 @@ def main():
         sa.select_option('#dc-cat', ''); sa.click('#tab-mine'); sa.wait_for_function("document.querySelectorAll('.dc-item').length===3", timeout=6000); chk('F6 My Discussions shows own 3', True)
         sb.goto(BASE + 'discussion.html'); sb.wait_for_selector('#dc-app:not([hidden])'); sb.click('#tab-mine'); wait_txt(sb, 'not started any', '#dc-status'); chk('F7 other student has an empty My Discussions', True)
         sb.click('#tab-replies'); sb.wait_for_selector('.dc-item', timeout=6000); chk('F8 My Replies lists the reply with its discussion', sb.locator('.dc-item').count() == 1 and 'What is cardiac output' in txt(sb, '.dc-item'))
-        sb.click('#tab-cats'); sb.wait_for_selector('.dc-panels.only'); chk('F9 Categories tab shows the category list with counts', sb.locator('#dc-catpanel li').count() == 8)
+        sb.click('#tab-cats'); sb.wait_for_selector('.dc-catcard'); chk('F9 Categories tab shows the category cards with counts', sb.locator('.dc-catcard').count() == 8)
         # pagination + pinned + closed + hidden
         for i in range(14):
             pgb.q(f"insert into public.discussions (category_id, author_id, title, body, last_activity_at) values ('{cid['anatomy-physiology']}', '{C}', 'Bulk thread {i:02d}', 'Bulk body text number {i}', now() - interval '{i+1} hours')")

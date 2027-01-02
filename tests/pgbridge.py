@@ -59,6 +59,17 @@ def lit(v, typ):
     return "$s$" + str(v) + "$s$::" + typ
 
 def rpc(name, args, uid):
+    # test-only storage emulation: the REAL storage policies of migration 0033 run in PostgreSQL
+    if name == '__storage_put':
+        meta = {'mimetype': args['mime'], 'size': args['size']}
+        out, e = run(f"insert into storage.objects (bucket_id, name, owner, metadata) values ('discussion-attachments', {lit(args['path'], 'text')}, auth.uid(), {lit(meta, 'jsonb')});", uid=uid)
+        return {'data': None, 'error': ({'code': e[0], 'message': e[1]} if e else None)}
+    if name == '__storage_can_read':
+        out, e = run(f"select public.discussion_storage_can_read({lit(args['path'], 'text')});", uid=uid)
+        return {'data': (out.strip().split('\n')[-1] == 't') if not e else None, 'error': ({'code': e[0], 'message': e[1]} if e else None)}
+    if name == '__storage_remove':
+        out, e = run(f"with d as (delete from storage.objects where bucket_id = 'discussion-attachments' and name = {lit(args['path'], 'text')} returning 1) select count(*) from d;", uid=uid)
+        return {'data': (out.strip().split('\n')[-1] == '1') if not e else None, 'error': ({'code': e[0], 'message': e[1]} if e else None)}
     s = sig(name)
     if not s: return {'data': None, 'error': {'code': '404', 'message': 'unknown function', 'status': 404}}
     argpart, retset, rett = s.split('|')

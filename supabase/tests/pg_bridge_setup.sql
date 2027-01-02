@@ -10,4 +10,5 @@
 \i ../migrations/0030_event_certificate_signature_room.sql
 \i ../migrations/0031_event_center_stage_speaking.sql
 \i ../migrations/0032_academic_discussion_stage1.sql
+\i ../migrations/0033_academic_discussion_complete.sql
 select t.act_super();
