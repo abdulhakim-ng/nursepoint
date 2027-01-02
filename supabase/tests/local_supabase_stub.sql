@@ -35,7 +35,8 @@ create table storage.buckets (
   file_size_limit bigint, allowed_mime_types text[]
 );
 create table storage.objects (
-  id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text, owner uuid
+  id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text, owner uuid,
+  metadata jsonb, created_at timestamptz default now()   -- real Supabase has both
 );
 alter table storage.objects enable row level security;
 grant usage on schema storage to anon, authenticated;

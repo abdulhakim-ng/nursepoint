@@ -1,0 +1,15 @@
+/* Academic Discussion management (admin). Builds on discussion.css tokens. */
+.ad-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.ad-stat{background:#fff;border:1px solid var(--dc-line);border-radius:12px;padding:10px 12px;border-left:4px solid var(--dc-gold);min-width:0}.ad-stat strong{display:block;font-size:1.4rem;color:var(--dc-navy)}.ad-stat span{font-size:.78rem;color:var(--dc-mut)}
+.ad-n{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:99px;background:var(--dc-gold);color:var(--dc-navy);font-size:.72rem;line-height:20px}.ad-n[hidden]{display:none}
+.ad-msg{min-height:1.2em;color:var(--dc-mut);font-size:.9rem;margin:6px 2px}.ad-msg.bad{color:var(--dc-red)}
+.ad-filters{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-bottom:12px}.ad-filters input,.ad-filters select,.ad-sheet input,.ad-catform input,.ad-item input,.ad-cat input{width:100%;min-height:44px;padding:.6em .8em;border:1px solid var(--dc-line);border-radius:10px;font:500 .95rem var(--font);box-sizing:border-box;background:#fff}
+.ad-item,.ad-log,.ad-cat{margin-bottom:12px}.ad-item h3{margin:.2em 0;font-size:1rem;color:var(--dc-navy);overflow-wrap:anywhere}.ad-item .dc-btn{margin-top:8px}
+.hidden-row{opacity:.82;background:#faf3f2;border-left:4px solid var(--dc-red)}
+.dc-badge.rep{background:#fbe4e1;color:var(--dc-red)}.dc-badge.st-open{background:#e3f4ea;color:var(--dc-green)}.dc-badge.st-closed,.dc-badge.st-resolved,.dc-badge.st-dismissed{background:#eef2f7;color:var(--dc-mut)}.dc-badge.st-hidden,.dc-badge.st-deleted{background:#fbe4e1;color:var(--dc-red)}
+.ad-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}.ad-actions input{flex:1 1 180px;min-width:0}.ad-row{display:flex;gap:8px}.ad-row input{flex:1;min-width:0}
+.ad-sheet{max-width:760px}.ad-mh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.ad-mh h2{overflow-wrap:anywhere}
+.ad-catform label{display:block;font-weight:700;margin-bottom:6px}.ad-catform{margin-bottom:14px}
+.ad-sheet label{display:block;font-weight:700;margin:12px 0 4px}
+@media(min-width:700px){.ad-stats{grid-template-columns:repeat(4,minmax(0,1fr))}.ad-filters{grid-template-columns:minmax(0,1fr) 150px 130px 190px auto}.ad-filters.one{grid-template-columns:minmax(0,260px)}}
+.dash-head .btn{min-height:44px}

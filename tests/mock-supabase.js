@@ -1054,6 +1054,8 @@
       var K = function (p) { return bucket === 'course-covers' ? p : bucket + ':' + p; };
       return {
       upload: async function (path, blob, opts) {
+        if (bucket === 'discussion-attachments') { var ct0 = opts && opts.contentType; if (['image/jpeg', 'image/png', 'image/webp'].indexOf(ct0) < 0 || blob.size > 2097152) return { data: null, error: { message: 'invalid file', statusCode: '400' } };
+          var pr0 = await window.__pgRpc('__storage_put', { path: path, mime: ct0, size: blob.size }, uid()); return pr0.error ? { data: null, error: { message: 'new row violates row-level security policy', statusCode: '403' } } : { data: { path: path }, error: null }; }
         var d = ensure(db()); if (!isAdmin(d)) return { data: null, error: { message: 'new row violates row-level security policy', statusCode: '403' } };
         var ct = opts && opts.contentType;
         if (bucket === 'course-covers' || bucket === 'book-covers') { if (['image/jpeg', 'image/png', 'image/webp'].indexOf(ct) < 0 || blob.size > 1048576) return { data: null, error: { message: 'invalid file', statusCode: '400' } }; }
@@ -1062,8 +1064,11 @@
         if (d.storage.indexOf(K(path)) < 0) d.storage.push(K(path)); save(d); return { data: { path: path }, error: null };
       },
       copy: async function (from, to) { var d = ensure(db()); if (!isAdmin(d) || d.storage.indexOf(K(from)) < 0 || d.storage.indexOf(K(to)) > -1) return { data: null, error: { message: 'copy failed', statusCode: '400' } }; d.storage.push(K(to)); save(d); return { data: { path: to }, error: null }; },
-      remove: async function (paths) { var d = ensure(db()); if (!isAdmin(d)) return { data: [], error: null }; var ks = paths.map(K); d.storage = d.storage.filter(function (p) { return ks.indexOf(p) < 0; }); save(d); return { data: paths.map(function (p) { return { name: p }; }), error: null }; },
+      remove: async function (paths) {
+        if (bucket === 'discussion-attachments') { var out = []; for (var i = 0; i < paths.length; i++) { var r0 = await window.__pgRpc('__storage_remove', { path: paths[i] }, uid()); if (!r0.error && r0.data) out.push({ name: paths[i] }); } return { data: out, error: null }; }
+        var d = ensure(db()); if (!isAdmin(d)) return { data: [], error: null }; var ks = paths.map(K); d.storage = d.storage.filter(function (p) { return ks.indexOf(p) < 0; }); save(d); return { data: paths.map(function (p) { return { name: p }; }), error: null }; },
       createSignedUrl: async function (path, secs, opts) {
+        if (bucket === 'discussion-attachments') { var r1 = await window.__pgRpc('__storage_can_read', { path: path }, uid()); if (r1.error || r1.data !== true) return { data: null, error: { message: 'Object not found', statusCode: '404' } }; return { data: { signedUrl: 'https://mock.supabase.co/storage/v1/object/sign/discussion-attachments/' + path + '?token=mock' }, error: null }; }
         var d = ensure(db()), me = uid(); if (bucket !== 'book-files' || !me) return { data: null, error: { message: 'Object not found', statusCode: '404' } };
         var m = /^([0-9a-f-]{8,})\/(read|download)\.pdf$/.exec(path); if (!m || d.storage.indexOf(K(path)) < 0) return { data: null, error: { message: 'Object not found', statusCode: '404' } };
         if (!accessAllowed(d, me, m[1], m[2] === 'read' ? 'read_online' : 'download')) return { data: null, error: { message: 'Object not found', statusCode: '404' } };
